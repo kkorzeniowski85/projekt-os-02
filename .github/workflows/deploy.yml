@@ -12,9 +12,13 @@ permissions:
   pages: write
   id-token: write
 
+# Jedna publikacja naraz; nowa CZEKA na trwającą zamiast ją przerywać.
+# Przerwana w połowie wysyłka zostawiała na Pages „zawieszone” wdrożenie
+# i kolejne utykały („in progress deployment”, potem limit czasu) —
+# projekt-os-05, 2026-11-29. Tak też zaleca wzorzec GitHuba dla Pages.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
