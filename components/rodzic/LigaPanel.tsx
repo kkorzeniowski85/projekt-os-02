@@ -57,6 +57,7 @@ import {
   type SessionRecord,
   type SoundState,
 } from "@/lib/progress/types";
+import { DEVICE_LABEL } from "@/lib/learningLog";
 import { useSettings, writeSettings } from "@/lib/settings";
 import { VoiceSpeedControl } from "@/components/VoiceSpeedControl";
 import { ReviewPlanCard, SlippingCard, WeekReportCard } from "./WeekReviewCards";
@@ -625,7 +626,7 @@ export function LigaPanel() {
                 </span>
                 <span>{new Date(session.endedTs).toLocaleString("pl-PL")}</span>
                 <span>{session.mode === "parent" ? "z rodzicem" : "sam"}</span>
-                <span>{session.device}</span>
+                <span>{DEVICE_LABEL[session.device]}</span>
                 <span>
                   {session.scored > 0
                     ? `${session.correct}/${session.scored} (${Math.round((accuracyOf(session) ?? 0) * 100)}%)`

@@ -663,6 +663,7 @@ function ListenScreen({
       exercise: "listen",
       item: item.word,
       correct: choice === item.hasTarget,
+      answer: choice ? "słychać" : "nie słychać",
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -978,6 +979,7 @@ function ChoiceScreen({
       exercise: "choice",
       item: round.answer,
       correct: option === round.answer,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -1381,6 +1383,7 @@ function MeaningScreen({
       exercise: "meaning",
       item: item.word,
       correct: option === item.word,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -1502,6 +1505,7 @@ function RedWordScreen({
       exercise: "redword",
       item: answer,
       correct: option === answer,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }

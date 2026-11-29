@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ParentGate } from "@/components/ParentGate";
 import { AkademiaPanel } from "@/components/rodzic/AkademiaPanel";
+import { LearningLogPanel } from "@/components/rodzic/LearningLogPanel";
 import { LigaPanel } from "@/components/rodzic/LigaPanel";
 import { ReportPanel } from "@/components/rodzic/ReportPanel";
 import { SyncPanel } from "@/components/rodzic/SyncPanel";
@@ -21,6 +22,7 @@ import { useProgress } from "@/lib/progress/store";
 import { TEST_MODE } from "@/lib/testMode";
 
 const TABS = [
+  { id: "dziennik", label: "📒 Dziennik" },
   { id: "dzwieki", label: "🔤 Dźwięki" },
   { id: "akademia", label: "🎓 Akademia" },
   { id: "synchronizacja", label: "🔄 Synchronizacja i kopie" },
@@ -50,7 +52,8 @@ export default function ParentPage() {
 function ParentPanel() {
   const { ready: ligaReady } = useProgress();
   const { ready: akademiaReady } = useAkademiaProgress();
-  const [tab, setTab] = useState<TabId>("dzwieki");
+  // Dziennik na start — rodzic najczęściej zagląda, „co dziś było robione”.
+  const [tab, setTab] = useState<TabId>("dziennik");
 
   useEffect(() => {
     try {
@@ -112,6 +115,7 @@ function ParentPanel() {
       </nav>
 
       <div role="tabpanel">
+        {tab === "dziennik" && <LearningLogPanel />}
         {tab === "dzwieki" && <LigaPanel />}
         {tab === "akademia" && <AkademiaPanel />}
         {tab === "synchronizacja" && <SyncPanel />}

@@ -78,6 +78,11 @@ export type Attempt = {
   correct: boolean | null;
   responseMs: number;
   mode: SessionMode;
+  /**
+   * Co dziecko wybrało albo napisało (np. w Dyktandzie) — do dziennika błędów
+   * w panelu rodzica (lib/learningLog.ts). Brak w próbach sprzed 2026-11-29.
+   */
+  answer?: string;
 };
 
 export type SessionRecord = {

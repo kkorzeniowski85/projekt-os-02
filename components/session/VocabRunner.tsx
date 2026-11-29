@@ -856,6 +856,7 @@ function VocabScreen({
       exercise: "vocab",
       item: word.en,
       correct: option === word.en,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -978,6 +979,7 @@ function PhraseScreen({
       exercise: "phrase",
       item: phrase.en,
       correct: option === phrase.en,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -1093,6 +1095,7 @@ function CommandScreen({
       exercise: "command",
       item: command.en,
       correct: option === command.en,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }
@@ -1204,6 +1207,7 @@ function CollocationScreen({
       exercise: "collocation",
       item: collocation.en,
       correct: option === collocation.answer,
+      answer: option,
       responseMs: Date.now() - startRef.current,
     });
   }

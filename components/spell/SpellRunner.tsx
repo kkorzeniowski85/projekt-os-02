@@ -58,7 +58,7 @@ export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: (
   saveRef.current = save;
   useEffect(() => () => saveRef.current(), []);
 
-  function resolved(ok: boolean, ms: number) {
+  function resolved(ok: boolean, ms: number, typed: string) {
     const step = steps[index];
     attemptsRef.current.push({
       ts: Date.now(),
@@ -67,6 +67,8 @@ export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: (
       item: step.word.word,
       correct: ok,
       responseMs: ms,
+      // Co napisał — rodzic widzi to w dzienniku (np. „fish (napisał: fsh)”).
+      answer: typed,
     });
     if (!step.again) setScore((s) => (ok ? { ...s, own: s.own + 1 } : { ...s, helped: s.helped + 1 }));
     if (!ok && !step.again) setSteps((list) => [...list, { word: step.word, again: true }]);
@@ -171,7 +173,7 @@ function WordCardScreen({
   onNext,
 }: {
   step: Step;
-  onResolved: (ok: boolean, ms: number) => void;
+  onResolved: (ok: boolean, ms: number, typed: string) => void;
   onNext: () => void;
 }) {
   const target = step.word.word.toLowerCase();
@@ -208,7 +210,7 @@ function WordCardScreen({
     if (answer === target) {
       playFeedbackTone("good");
       setPhase("right");
-      onResolved(hint === 0, ms);
+      onResolved(hint === 0, ms, answer);
       setTimeout(say, 450);
       return;
     }
@@ -220,7 +222,7 @@ function WordCardScreen({
     playFeedbackTone("try-again");
     setWrongTyped(answer);
     setPhase("wrong");
-    onResolved(false, ms);
+    onResolved(false, ms, answer);
     setTimeout(say, 450);
   }, [done, typed, target, hint, phase, onResolved, say]);
 
