@@ -31,6 +31,7 @@ import { useProgress as useAkademiaProgress } from "@/lib/akademia/progress/stor
 import * as akademiaSync from "@/lib/akademia/progress/sync";
 import { progressCutoff } from "@/lib/akademia/progress/types";
 import { CACHE_PREFIX } from "@/lib/cachePrefix";
+import { OFFLINE_CHANGED, readOfflineStatus, type OfflineStatus } from "@/lib/offlineFill";
 import {
   disableFamilySync,
   enableFamilySync,
@@ -773,14 +774,38 @@ function AkademiaBackup() {
  * starą wersję w pamięci mimo poprawnie działającego mechanizmu aktualizacji —
  * to daje sposób, żeby to sprawdzić i naprawić od ręki.
  */
+/** Stan „Wszystko offline” na tym urządzeniu (lib/offlineFill.ts) — jedna linijka. */
+function offlineText(status: OfflineStatus | null): string {
+  if (TEST_MODE || status?.skipped === "test") return "W wersji testowej aplikacja nie pobiera całości do pracy bez internetu.";
+  if (!status) return "Za chwilę zacznie się pobieranie całej aplikacji do pracy bez internetu (potrzebny internet).";
+  if (status.done) {
+    return `✅ Gotowe do pracy bez internetu: wszystkie lekcje (${status.pages}) i nagrania (${status.clips?.toLocaleString("pl-PL")}) są na tym urządzeniu.`;
+  }
+  if (status.stopped === "full") return "⚠️ Brak miejsca na urządzeniu — nie wszystko zmieściło się do pracy bez internetu.";
+  if (status.skipped === "metered") return "⏸️ Pobieranie wstrzymane na internecie komórkowym — ruszy samo na Wi‑Fi.";
+  const left = (status.pagesLeft ?? 0) + (status.clipsLeft ?? 0);
+  const all = (status.pages ?? 0) + (status.clips ?? 0);
+  const percent = all > 0 ? Math.floor(((all - left) / all) * 100) : 0;
+  return `📥 Pobieram całą aplikację do pracy bez internetu: ${percent}% (zostało ${left.toLocaleString("pl-PL")} plików). Dzieje się samo, gdy aplikacja jest otwarta z internetem.`;
+}
+
 function VersionCard() {
+  const [offline, setOffline] = useState<OfflineStatus | null>(null);
+  useEffect(() => {
+    const read = () => setOffline(readOfflineStatus());
+    read();
+    window.addEventListener(OFFLINE_CHANGED, read);
+    return () => window.removeEventListener(OFFLINE_CHANGED, read);
+  }, []);
   return (
     <Card>
       <h2 className="mb-1 text-lg font-bold">Wersja aplikacji</h2>
+      <p className="mb-2 text-sm text-paper/80">{offlineText(offline)}</p>
       <p className="mb-3 text-xs text-paper/50">
         Ta wersja: <code>{(process.env.NEXT_PUBLIC_BUILD_ID ?? "lokalna").slice(0, 7)}</code>.
         Jeśli na jednym urządzeniu brakuje czegoś, co widać na innym, użyj tego przycisku —
-        wyczyści pamięć podręczną i pobierze najnowszą wersję. Postępu to nie dotyka.
+        wyczyści pamięć podręczną i pobierze najnowszą wersję (a potem w tle znowu całość do pracy
+        bez internetu). Postępu to nie dotyka.
       </p>
       <BigButton
         tone="quiet"

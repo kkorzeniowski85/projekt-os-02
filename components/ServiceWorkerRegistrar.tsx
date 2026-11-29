@@ -12,6 +12,7 @@
  */
 
 import { useEffect } from "react";
+import { startOfflineFill } from "@/lib/offlineFill";
 import { isBusy } from "@/lib/sessionBusy";
 
 /** Ostatnia wersja, dla której ta karta już się przeładowała (bezpiecznik pętli). */
@@ -123,6 +124,8 @@ export function ServiceWorkerRegistrar() {
     void checkBuild();
 
     let timer: ReturnType<typeof setInterval> | undefined;
+    let stopFill: (() => void) | undefined;
+    let unmounted = false;
     navigator.serviceWorker
       .register(`${base}/sw.js`, { scope: `${base}/` })
       .then((registration) => {
@@ -134,6 +137,9 @@ export function ServiceWorkerRegistrar() {
         // wyczyścić zapisaną aplikację i nagrania — a wtedy offline nie ruszy.
         // Chrome dla aplikacji z ekranu głównego zgadza się bez pytania.
         void navigator.storage?.persist?.().catch(() => false);
+        // Wszystko offline: całą aplikację (strony i nagrania) pobieramy w tle,
+        // gdy jest internet — każda lekcja ma działać bez sieci (lib/offlineFill.ts).
+        if (!unmounted) stopFill = startOfflineFill();
       })
       .catch(() => {
         // Brak SW to nie powód do psucia aplikacji — działa dalej online.
@@ -147,6 +153,8 @@ export function ServiceWorkerRegistrar() {
       window.removeEventListener("keydown", onTouch);
       clearInterval(buildTimer);
       if (timer) clearInterval(timer);
+      unmounted = true;
+      stopFill?.();
     };
   }, []);
 

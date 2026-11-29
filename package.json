@@ -6,6 +6,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/deploy-manifest.mjs",
     "build": "next build",
+    "postbuild": "node scripts/offline-pages.mjs",
     "start": "next start",
     "audio": "tsx scripts/generate-audio.mjs",
     "audio:phonemes": "tsx scripts/extract-phonemes.mjs",

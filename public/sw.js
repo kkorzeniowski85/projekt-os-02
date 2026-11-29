@@ -357,7 +357,14 @@ async function syncBuild(cache) {
         stale.push(request);
       }
     }
-    if (!(await allInBatches(stale, (request) => stagePage(request, request.url)))) return null;
+    if (FULL_APP) {
+      // Pełna aplikacja ma w pamięci WSZYSTKIE strony (Wszystko offline) —
+      // pobieranie ich tutaj naraz byłoby kruche. Stare kopie usuwamy razem
+      // z podmianą, a „Wszystko offline” zaraz dociąga nowe z ich plikami.
+      for (const request of stale) staged.set(request, null);
+    } else if (!(await allInBatches(stale, (request) => stagePage(request, request.url)))) {
+      return null;
+    }
   }
 
   // Pliki JS/CSS wskazują kolejne (ładowane leniwie, czcionki), więc kolejka
@@ -704,6 +711,193 @@ async function audioResponse(event, url) {
     },
   });
 }
+
+// --- Wszystko offline --------------------------------------------------------
+
+/**
+ * Pobiera na urządzenie CAŁĄ aplikację: każdą stronę z offline.json (lista
+ * z buildu, scripts/offline-pages.mjs) razem z jej plikami JS/CSS i każde
+ * nagranie z deploy.json. Prośba rodzica 2026-11-29: bez przycisku — dziecko
+ * ma móc otworzyć każdą lekcję bez internetu, nie tylko już odwiedzone.
+ *
+ * Napędza to strona (components/ServiceWorkerRegistrar.tsx): z internetem
+ * wysyła „offline-fill”, SW robi krok najwyżej FILL_STEP_MS (przeglądarka nie
+ * pozwala SW pracować bez końca) i odpowiada postępem, a strona od razu prosi
+ * o następny. Pobieramy tylko braki: po wdrożeniu podmienione nagrania usuwa
+ * pruneAudio, nowe strony przychodzą z listą — kolejne kroki je dociągają.
+ * Kolejność: strony, głoski, nagrania lektorów, reszta.
+ *
+ * Tylko prawdziwa aplikacja (przedrostek „liga-dzwiekow-”): wersja testowa na
+ * komputerze rodzica nie zajmuje drugi raz ok. 200 MB. Przy oszczędzaniu
+ * danych i na internecie komórkowym nie pobieramy.
+ */
+const OFFLINE_LIST_URL = `${BASE}/offline.json`;
+const FILL_STEP_MS = 20_000;
+const FILL_PARALLEL = 3;
+const FULL_APP = PREFIX === "liga-dzwiekow-";
+/** Trwający krok — kolejne prośby czekają na niego. */
+let fillRun = null;
+/** Pliki JS/CSS już przejrzane w poszukiwaniu kolejnych (w tym życiu SW). */
+const scannedStatic = new Set();
+
+function meteredConnection() {
+  const connection = self.navigator && self.navigator.connection;
+  return Boolean(connection && (connection.saveData || connection.type === "cellular"));
+}
+
+/** Klucz w pamięci: adres bez zapytania (tak jak zapisuje audioResponse). */
+const keyOf = (url) => {
+  const parsed = new URL(url, self.location.origin);
+  return parsed.origin + parsed.pathname;
+};
+
+function clipPriority(name) {
+  if (name.startsWith("audio/phonemes/")) return 0;
+  if (/^audio\/(akademia\/)?(alice|george)\//.test(name)) return 1;
+  return 2;
+}
+
+/** Pliki _next/static strony (i przechodnio leniwe chunki, czcionki). false = przerwać. */
+async function storeStatic(cache, have, text) {
+  const queue = [...staticRefs(text)];
+  const seen = new Set(queue);
+  for (let i = 0; i < queue.length && i < 400; i++) {
+    const ref = queue[i];
+    const key = keyOf(ref);
+    let response = null;
+    if (!have.has(key)) {
+      const fresh = await fetchFull(ref, {}, ASSET_FETCH_MS);
+      // Napis wyglądał na odwołanie, a pliku nie ma — pomijamy (jak syncBuild).
+      if (fresh.status === 404) continue;
+      if (fresh.status !== 200) return false;
+      response = toResponse(fresh);
+      await cache.put(ref, response.clone());
+      have.add(key);
+    }
+    if (!/\.(js|css)$/.test(ref) || scannedStatic.has(key)) continue;
+    scannedStatic.add(key);
+    response = response ?? (await cache.match(ref));
+    if (!response) continue;
+    for (const next of staticRefs(await response.text())) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return true;
+}
+
+/** `task` dla elementów po FILL_PARALLEL naraz, dopóki starcza czasu; zwraca, ile się udało. */
+async function whileTime(items, timeLeft, task) {
+  let done = 0;
+  for (let i = 0; i < items.length && timeLeft(); i += FILL_PARALLEL) {
+    const results = await Promise.all(items.slice(i, i + FILL_PARALLEL).map((item) => task(item).catch((error) => error)));
+    for (const result of results) {
+      if (result === true) done += 1;
+      // Pełna pamięć urządzenia — dalsze próby nic nie dadzą.
+      if (result && result.name === "QuotaExceededError") throw result;
+    }
+    // Same porażki = brak sieci; nie męczymy dalej.
+    if (results.every((result) => result !== true)) break;
+  }
+  return done;
+}
+
+/** Jeden krok pobierania. Wynik: postęp dla strony. */
+async function fillStep() {
+  const started = Date.now();
+  const timeLeft = () => Date.now() - started < FILL_STEP_MS;
+  const cache = await caches.open(CACHE);
+
+  let deploy = await loadDeploy();
+  if (!deploy) {
+    await checkDeploy({ force: true });
+    deploy = await loadDeploy();
+  }
+  let pages = [];
+  try {
+    const list = await fetchFull(OFFLINE_LIST_URL, { cache: "no-store" }, DEPLOY_FETCH_MS);
+    if (list.status === 200) {
+      const parsed = JSON.parse(textOf(list));
+      pages = (Array.isArray(parsed.pages) ? parsed.pages : []).filter((page) => typeof page === "string");
+    }
+  } catch {
+    // bez sieci albo bez listy (stary build) — same nagrania
+  }
+
+  const have = new Set((await cache.keys()).map((request) => keyOf(request.url)));
+  const missingPages = pages.map((page) => `${BASE}${page}`).filter((url) => !have.has(keyOf(url)));
+  const clips = deploy ? Object.keys(deploy.audio) : [];
+  const missingClips = clips
+    .filter((name) => !have.has(keyOf(`${BASE}/${name}`)))
+    .sort((a, b) => clipPriority(a) - clipPriority(b));
+
+  let pagesDone = 0;
+  let clipsDone = 0;
+  let stopped = null;
+  try {
+    pagesDone = await whileTime(missingPages, timeLeft, async (url) => {
+      const fresh = await fetchFull(url, { cache: "reload" }, ASSET_FETCH_MS);
+      if (fresh.status !== 200) return fresh.status === 404;
+      // Najpierw pliki strony, potem strona — bez nich offline byłaby pusta.
+      if (!(await storeStatic(cache, have, textOf(fresh)))) return false;
+      await cache.put(url, toResponse(fresh));
+      have.add(keyOf(url));
+      return true;
+    });
+    if (timeLeft()) {
+      clipsDone = await whileTime(missingClips, timeLeft, async (name) => {
+        const key = keyOf(`${BASE}/${name}`);
+        // Właśnie pobiera je odtwarzacz — nie dublujemy.
+        if (clipDownloads.has(key)) return true;
+        const fresh = await fetchFull(key, { cache: "no-cache" }, CLIP_FETCH_MS);
+        if (fresh.status !== 200) return false;
+        await storeClip(cache, key, fresh.buffer, fresh.headers);
+        have.add(key);
+        return true;
+      });
+    }
+  } catch (error) {
+    stopped = error && error.name === "QuotaExceededError" ? "full" : "error";
+  }
+
+  const pagesLeft = missingPages.length - pagesDone;
+  const clipsLeft = missingClips.length - clipsDone;
+  return {
+    pages: pages.length,
+    pagesLeft,
+    clips: clips.length,
+    clipsLeft,
+    // Bez listy stron albo manifestu nie wiemy, czy to komplet.
+    done: pages.length > 0 && clips.length > 0 && pagesLeft === 0 && clipsLeft === 0,
+    progressed: pagesDone + clipsDone > 0,
+    stopped,
+  };
+}
+
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "offline-fill") return;
+  const reply = (data) => {
+    if (event.source) event.source.postMessage({ type: "offline-progress", ...data });
+  };
+  if (!FULL_APP) {
+    reply({ skipped: "test" });
+    return;
+  }
+  if (meteredConnection()) {
+    reply({ skipped: "metered" });
+    return;
+  }
+  if (!fillRun) {
+    fillRun = fillStep()
+      .catch(() => ({ stopped: "error" }))
+      .finally(() => {
+        fillRun = null;
+      });
+  }
+  event.waitUntil(fillRun.then(reply));
+});
 
 // --- Zapytania ---------------------------------------------------------------
 
