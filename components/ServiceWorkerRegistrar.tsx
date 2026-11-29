@@ -130,6 +130,10 @@ export function ServiceWorkerRegistrar() {
         // sprawdzamy przy każdym uruchomieniu i raz na godzinę przy dłuższym.
         void registration.update();
         timer = setInterval(() => void registration.update(), 60 * 60 * 1000);
+        // Pamięć trwała: bez niej Android przy braku miejsca może po cichu
+        // wyczyścić zapisaną aplikację i nagrania — a wtedy offline nie ruszy.
+        // Chrome dla aplikacji z ekranu głównego zgadza się bez pytania.
+        void navigator.storage?.persist?.().catch(() => false);
       })
       .catch(() => {
         // Brak SW to nie powód do psucia aplikacji — działa dalej online.
