@@ -4,6 +4,7 @@ import { ProgressProvider as LigaProgressProvider } from "@/lib/progress/store";
 import { ProgressProvider as AkademiaProgressProvider } from "@/lib/akademia/progress/store";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { SyncBridge } from "@/components/SyncBridge";
+import { UsageTracker } from "@/components/UsageTracker";
 import { TEST_MODE } from "@/lib/testMode";
 import { BETA_STORAGE_SCRIPT } from "@/lib/testModeScript";
 import "./globals.css";
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LigaProgressProvider>
           <AkademiaProgressProvider>
             <SyncBridge />
+            <UsageTracker />
             <main className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-8">{children}</main>
           </AkademiaProgressProvider>
         </LigaProgressProvider>

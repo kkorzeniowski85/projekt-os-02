@@ -319,6 +319,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       if (!code) return;
       const { syncRecordings } = await import("./recordingsSync");
       await syncRecordings(code);
+      // Użytkowanie aplikacji (czas, stuknięcia) — własna szuflada, ten sam kod.
+      // Błąd licznika nie może zatrzymać synchronizacji postępu.
+      try {
+        const { syncUsage } = await import("@/lib/usageSync");
+        await syncUsage(code);
+      } catch {
+        // dojdzie przy następnym obiegu
+      }
     };
     void pass();
   }, [update]);

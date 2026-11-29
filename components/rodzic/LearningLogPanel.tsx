@@ -8,6 +8,10 @@
  * każdej sesji — z Dźwięków i z Akademii. Dane z innych urządzeń przychodzą
  * synchronizacją (zakładka „Synchronizacja i kopie”); bez niej widać tylko to
  * urządzenie. Logika: lib/learningLog.ts.
+ *
+ * Plus użytkowanie aplikacji (lib/usage.ts): czas z aplikacją na ekranie, czas
+ * aktywny, stuknięcia, klawisze, otwarcia i ekrany — z przebiegiem każdego
+ * korzystania. Dochodzi własną szufladą synchronizacji (lib/usageSync.ts).
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -18,15 +22,21 @@ import {
   MODE_LABEL,
   buildLearningLog,
   formatDuration,
+  keysText,
   learningLogCsv,
   learningLogText,
   logSummary,
+  tapsText,
   timeOf,
+  usageCsv,
+  usageLine,
   type LogEntry,
+  type UsageDay,
 } from "@/lib/learningLog";
 import { downloadFile } from "@/lib/progress/report";
 import { useProgress } from "@/lib/progress/store";
 import { subscribeSync, type SyncStatus } from "@/lib/progress/sync";
+import { USAGE_CHANGED, flushUsage, loadUsage, type UsageVisit } from "@/lib/usage";
 import { plural } from "./plural";
 
 const PERIODS = [7, 14, 30, 90] as const;
@@ -37,9 +47,41 @@ export function LearningLogPanel() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const [sync, setSync] = useState<SyncStatus | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [visits, setVisits] = useState<UsageVisit[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => subscribeSync(setSync), []);
 
-  const log = useMemo(() => buildLearningLog(state, akademia, days), [state, akademia, days]);
+  // Użytkowanie: z pamięci od razu, potem świeże ze skrzynki (inne urządzenia).
+  useEffect(() => {
+    const reload = () => setVisits(loadUsage());
+    flushUsage();
+    reload();
+    void import("@/lib/usageSync")
+      .then(({ syncUsage }) => syncUsage())
+      .catch(() => undefined)
+      .then(reload);
+    window.addEventListener(USAGE_CHANGED, reload);
+    window.addEventListener("storage", reload);
+    return () => {
+      window.removeEventListener(USAGE_CHANGED, reload);
+      window.removeEventListener("storage", reload);
+    };
+  }, []);
+
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      const { syncUsage } = await import("@/lib/usageSync");
+      await syncUsage();
+    } catch {
+      setMessage("Nie udało się pobrać świeżych danych — spróbuj za chwilę.");
+    } finally {
+      setVisits(loadUsage());
+      setRefreshing(false);
+    }
+  }
+
+  const log = useMemo(() => buildLearningLog(state, akademia, days, Date.now(), visits), [state, akademia, days, visits]);
   const summary = useMemo(() => logSummary(log), [log]);
   const name = state.childName && state.childName !== "Bohater" ? state.childName : "dziecko";
 
@@ -90,9 +132,10 @@ export function LearningLogPanel() {
           ))}
         </div>
 
+        <p className="mb-2 text-sm font-bold text-paper/80">Nauka</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Sesje" value={String(summary.sessions)} />
-          <Stat label="Czas" value={formatDuration(summary.ms)} />
+          <Stat label="Sesje ćwiczeń" value={String(summary.sessions)} />
+          <Stat label="Czas ćwiczeń" value={formatDuration(summary.ms)} />
           <Stat label="Dni nauki" value={`${summary.days} z ${days}`} />
         </div>
         {summary.devices.length > 0 && (
@@ -105,6 +148,36 @@ export function LearningLogPanel() {
           </p>
         )}
 
+        <p className="mt-5 mb-2 text-sm font-bold text-paper/80">📱 Użytkowanie aplikacji</p>
+        {summary.usage.opens > 0 ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Czas w aplikacji" value={formatDuration(summary.usage.ms)} />
+              <Stat label="Z tego aktywnie" value={formatDuration(summary.usage.activeMs)} />
+              <Stat label="Otwarcia" value={String(summary.usage.opens)} />
+              <Stat
+                label="Stuknięcia"
+                value={String(summary.usage.taps)}
+                note={summary.usage.keys > 0 ? `+ ${keysText(summary.usage.keys)}` : undefined}
+              />
+            </div>
+            <p className="mt-3 flex flex-wrap gap-2 text-sm">
+              {summary.usage.devices.map((d) => (
+                <span key={d.device} className="rounded-full bg-white/10 px-3 py-1">
+                  {DEVICE_LABEL[d.device]}: {formatDuration(d.ms)}, otwarta {d.opens}×
+                </span>
+              ))}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-paper/60">Brak danych w tym okresie — licznik działa od 29 listopada 2026.</p>
+        )}
+        <p className="mt-2 text-xs text-paper/55">
+          „Aktywnie” = z ruchem dziecka (stuknięcie, klawisz, przewinięcie) w ostatniej minucie; słuchanie bez
+          stukania dłużej niż minutę liczy się tylko do czasu w aplikacji. Liczymy wyłącznie czas i liczbę stuknięć —
+          bez tego, co dziecko pisze czy mówi. Panel rodzica się nie liczy.
+        </p>
+
         <div className="mt-4 flex flex-wrap gap-3">
           <BigButton tone="quiet" onClick={() => void copy()}>
             Kopiuj dziennik
@@ -115,29 +188,52 @@ export function LearningLogPanel() {
               downloadFile(`dziennik-nauki-${new Date().toISOString().slice(0, 10)}.csv`, learningLogCsv(log), "text/csv")
             }
           >
-            Pobierz do Excela
+            Ćwiczenia do Excela
           </BigButton>
+          <BigButton
+            tone="quiet"
+            onClick={() =>
+              downloadFile(`uzytkowanie-${new Date().toISOString().slice(0, 10)}.csv`, usageCsv(log), "text/csv")
+            }
+          >
+            Użytkowanie do Excela
+          </BigButton>
+          {sync?.enabled && (
+            <BigButton tone="quiet" onClick={() => void refresh()}>
+              {refreshing ? "Odświeżam…" : "🔄 Odśwież"}
+            </BigButton>
+          )}
         </div>
         {message && <p className="mt-2 text-sm text-hero-cyan">{message}</p>}
       </Card>
 
       {log.length === 0 ? (
         <Card>
-          <p className="text-paper/60">W tym okresie nie było jeszcze żadnej sesji.</p>
+          <p className="text-paper/60">W tym okresie aplikacja nie była używana.</p>
         </Card>
       ) : (
         log.map((day) => (
           <Card key={day.key}>
             <h3 className="mb-1 text-lg font-bold">{day.label}</h3>
-            <p className="mb-3 text-sm text-paper/60">
-              {day.entries.length} {plural(day.entries.length, "sesja", "sesje", "sesji")} · {formatDuration(day.ms)} ·{" "}
-              {day.mistakes === 0 ? "bez błędów" : `${day.mistakes} ${plural(day.mistakes, "błąd", "błędy", "błędów")}`}
+            <p className="text-sm text-paper/60">
+              {day.entries.length > 0 ? (
+                <>
+                  📒 {day.entries.length} {plural(day.entries.length, "sesja", "sesje", "sesji")} ćwiczeń ·{" "}
+                  {formatDuration(day.ms)} ·{" "}
+                  {day.mistakes === 0 ? "bez błędów" : `${day.mistakes} ${plural(day.mistakes, "błąd", "błędy", "błędów")}`}
+                </>
+              ) : (
+                "📒 bez ćwiczeń"
+              )}
             </p>
-            <ul className="flex flex-col gap-3">
-              {[...day.entries].reverse().map((entry) => (
-                <EntryRow key={entry.id} entry={entry} />
-              ))}
-            </ul>
+            {day.usage && <UsageBlock usage={day.usage} />}
+            {day.entries.length > 0 && (
+              <ul className="mt-3 flex flex-col gap-3">
+                {[...day.entries].reverse().map((entry) => (
+                  <EntryRow key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            )}
           </Card>
         ))
       )}
@@ -186,11 +282,48 @@ function Chip({ children, strong = false }: { children: React.ReactNode; strong?
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="rounded-2xl bg-white/5 p-3">
       <p className="text-xs text-paper/60">{label}</p>
       <p className="text-2xl font-black">{value}</p>
+      {note && <p className="text-xs text-hero-cyan">{note}</p>}
     </div>
+  );
+}
+
+/** Użytkowanie jednego dnia: podsumowanie i (po rozwinięciu) przebieg każdego korzystania. */
+function UsageBlock({ usage }: { usage: UsageDay }) {
+  return (
+    <details className="mt-1 text-sm">
+      <summary className="cursor-pointer text-paper/60">📱 W aplikacji: {usageLine(usage)}</summary>
+      <ul className="mt-2 flex flex-col gap-2">
+        {usage.visits.map((visit) => (
+          <li key={visit.id} className="rounded-2xl bg-white/5 p-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-mono text-paper/70 tabular-nums">
+                {timeOf(visit.startTs)}–{timeOf(visit.endTs)}
+              </span>
+              <span className="font-bold">{DEVICE_LABEL[visit.role]}</span>
+              <span>
+                {formatDuration(visit.ms)} (aktywnie {formatDuration(visit.activeMs)}) · {tapsText(visit.taps)}
+                {visit.keys > 0 ? ` · ${keysText(visit.keys)}` : ""}
+              </span>
+            </div>
+            {visit.pages.length > 0 && (
+              <p className="mt-1 text-paper/75">
+                {visit.pages.map((page, i) => (
+                  <span key={`${page.label}-${i}`}>
+                    {i > 0 && <span className="text-paper/40"> → </span>}
+                    {page.label} <span className="text-paper/50">{formatDuration(page.ms)}</span>
+                    {page.taps > 0 && <span className="text-paper/50"> ({page.taps} stuk.)</span>}
+                  </span>
+                ))}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

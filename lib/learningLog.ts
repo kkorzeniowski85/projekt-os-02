@@ -8,6 +8,9 @@
  * (każda odpowiedź z czasem i tym, czy była dobra). Dzięki temu działa też
  * wstecz i przychodzi z innych urządzeń razem z synchronizacją.
  *
+ * Do tego użytkowanie aplikacji (lib/usage.ts): czas z aplikacją na ekranie,
+ * czas aktywny, stuknięcia, klawisze, otwarcia i ekrany — też dzień po dniu.
+ *
  * Granice:
  *  - sesje zostają na zawsze, ale szczegóły odpowiedzi tylko ostatnie ~2000
  *    (Dźwięki) i ~1500 (Akademia) — starsze dni mają czas i wynik, bez listy
@@ -26,6 +29,7 @@ import { getSound } from "@/lib/curriculum/sounds";
 import { getTalkEntry } from "@/lib/curriculum/talk";
 import { getTopic } from "@/lib/curriculum/vocab";
 import { trackOf, type DeviceRole, type ProgressState, type SessionMode, type SessionRecord } from "@/lib/progress/types";
+import type { UsageVisit } from "@/lib/usage";
 
 export type LogMistake = { text: string; count: number };
 
@@ -46,6 +50,29 @@ export type LogEntry = {
   detailed: number;
 };
 
+/** Jedno korzystanie z aplikacji (wizyta z lib/usage.ts) w wersji do wyświetlenia. */
+export type UsageVisitView = {
+  id: string;
+  startTs: number;
+  endTs: number;
+  role: DeviceRole;
+  ms: number;
+  activeMs: number;
+  taps: number;
+  keys: number;
+  /** Ekrany w kolejności wejścia, bez przelotnych (poniżej 5 s i bez stuknięć). */
+  pages: { label: string; ms: number; taps: number }[];
+};
+
+export type UsageDay = {
+  ms: number;
+  activeMs: number;
+  opens: number;
+  taps: number;
+  keys: number;
+  visits: UsageVisitView[];
+};
+
 export type LogDay = {
   /** RRRR-MM-DD (czas lokalny). */
   key: string;
@@ -53,6 +80,8 @@ export type LogDay = {
   entries: LogEntry[];
   ms: number;
   mistakes: number;
+  /** Użytkowanie aplikacji tego dnia (null — brak danych, np. sprzed 2026-11-29). */
+  usage: UsageDay | null;
 };
 
 export const DEVICE_LABEL: Record<DeviceRole, string> = {
@@ -222,6 +251,73 @@ function akademiaEntry(state: AkademiaState, session: AkademiaSession): LogEntry
   };
 }
 
+// --- Użytkowanie ---------------------------------------------------------------------
+
+/** Nazwa ekranu po ścieżce (lib/usage.ts: normalizePath). */
+export function pageLabel(path: string): string {
+  const [first, rawSecond, third] = path.split("/").filter(Boolean);
+  let second = rawSecond;
+  try {
+    second = rawSecond ? decodeURIComponent(rawSecond) : rawSecond;
+  } catch {
+    // zostaje surowy
+  }
+  switch (first) {
+    case undefined:
+      return "🏠 Ekran główny";
+    case "dzwieki":
+      return "🔤 Mapa dźwięków";
+    case "sesja":
+      return `🔤 Dźwięk „${getSound(second)?.grapheme ?? second}”`;
+    case "slownictwo": {
+      if (!second) return "💬 Słowa i zwroty";
+      const title = getTopic(second)?.titlePl ?? second;
+      return third === "scenki" ? `🎭 Scenki: ${title}` : `💬 ${title}`;
+    }
+    case "ksiazeczki":
+      return second ? `📖 ${getBook(second)?.titleEn ?? second}` : "📖 Książeczki";
+    case "rozmowa":
+      return "🗣️ Rozmowa";
+    case "dyktando":
+      return "✍️ Dyktando";
+    case "powtorka":
+      return "🔁 Powtórka";
+    case "rymowanki":
+      return "🎵 Rymowanki";
+    case "tabliczka":
+      if (second === "trening") return "✖️ Tabliczka — trening";
+      if (second === "test") return "✖️ Test tabliczki (MTC)";
+      if (second === "liczenie") return third ? `✖️ Liczymy co ${third}` : "✖️ Liczymy co…";
+      return "✖️ Tabliczka";
+    case "matematyka":
+      if (second === "zegar") return "🕐 Zegar";
+      if (second === "zeszyt") return "📓 Zeszyt";
+      return second ? `➗ ${MATHS_TOPICS.find((topic) => topic.id === second)?.titlePl ?? second}` : "➗ Matematyka";
+    case "czytanie":
+      return second ? `📚 ${READING_TEXTS.find((text) => text.id === second)?.titleEn ?? second}` : "📚 Czytanie";
+    case "polecenia":
+      return second ? `🏫 ${CLASSROOM_UNITS.find((unit) => unit.id === second)?.titlePl ?? second}` : "🏫 Język klasy";
+    default:
+      return path;
+  }
+}
+
+function visitView(visit: UsageVisit): UsageVisitView {
+  return {
+    id: visit.id,
+    startTs: visit.startTs,
+    endTs: visit.endTs,
+    role: visit.role,
+    ms: visit.ms,
+    activeMs: visit.activeMs,
+    taps: visit.taps,
+    keys: visit.keys,
+    pages: visit.pages
+      .filter((page) => page.ms >= 5000 || page.taps > 0)
+      .map((page) => ({ label: pageLabel(page.path), ms: page.ms, taps: page.taps })),
+  };
+}
+
 // --- Całość ----------------------------------------------------------------------
 
 /** Dni z ostatnich `days` dni (od dziś wstecz), najnowsze na górze. */
@@ -230,6 +326,7 @@ export function buildLearningLog(
   akademia: AkademiaState,
   days: number,
   now = Date.now(),
+  visits: UsageVisit[] = [],
 ): LogDay[] {
   const since = new Date(now);
   since.setHours(0, 0, 0, 0);
@@ -246,14 +343,34 @@ export function buildLearningLog(
     const key = dayKey(entry.startedTs);
     let day = byDay.get(key);
     if (!day) {
-      day = { key, label: dayLabel(entry.startedTs, now), entries: [], ms: 0, mistakes: 0 };
+      day = { key, label: dayLabel(entry.startedTs, now), entries: [], ms: 0, mistakes: 0, usage: null };
       byDay.set(key, day);
     }
     day.entries.push(entry);
     day.ms += entry.ms;
     day.mistakes += entry.mistakes.reduce((sum, mistake) => sum + mistake.count, 0);
   }
-  return [...byDay.values()];
+
+  // Użytkowanie: wizyta liczy się w dniu, w którym się zaczęła. Dni z samym
+  // otwarciem aplikacji (bez ćwiczeń) też się pokazują.
+  for (const visit of visits) {
+    if (visit.startTs < from || visit.startTs > now + 60_000 || visit.ms <= 0) continue;
+    const key = dayKey(visit.startTs);
+    let day = byDay.get(key);
+    if (!day) {
+      day = { key, label: dayLabel(visit.startTs, now), entries: [], ms: 0, mistakes: 0, usage: null };
+      byDay.set(key, day);
+    }
+    const usage = (day.usage ??= { ms: 0, activeMs: 0, opens: 0, taps: 0, keys: 0, visits: [] });
+    usage.ms += visit.ms;
+    usage.activeMs += visit.activeMs;
+    usage.opens += 1;
+    usage.taps += visit.taps;
+    usage.keys += visit.keys;
+    usage.visits.push(visitView(visit));
+  }
+  for (const day of byDay.values()) day.usage?.visits.sort((a, b) => a.startTs - b.startTs);
+  return [...byDay.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 }
 
 /** Podsumowanie okresu: sesje, minuty, dni nauki i podział na urządzenia. */
@@ -266,12 +383,63 @@ export function logSummary(log: LogDay[]) {
     d.ms += entry.ms;
     devices.set(entry.device, d);
   }
+  const visits = log.flatMap((day) => day.usage?.visits ?? []);
+  const usageDevices = new Map<DeviceRole, { opens: number; ms: number }>();
+  for (const visit of visits) {
+    const d = usageDevices.get(visit.role) ?? { opens: 0, ms: 0 };
+    d.opens += 1;
+    d.ms += visit.ms;
+    usageDevices.set(visit.role, d);
+  }
   return {
     sessions: entries.length,
     ms: entries.reduce((sum, entry) => sum + entry.ms, 0),
-    days: log.length,
+    /** Dni z co najmniej jednym ćwiczeniem. */
+    days: log.filter((day) => day.entries.length > 0).length,
     devices: [...devices].map(([device, value]) => ({ device, ...value })),
+    usage: {
+      ms: visits.reduce((sum, visit) => sum + visit.ms, 0),
+      activeMs: visits.reduce((sum, visit) => sum + visit.activeMs, 0),
+      opens: visits.length,
+      taps: visits.reduce((sum, visit) => sum + visit.taps, 0),
+      keys: visits.reduce((sum, visit) => sum + visit.keys, 0),
+      days: log.filter((day) => day.usage).length,
+      devices: [...usageDevices].map(([device, value]) => ({ device, ...value })),
+    },
   };
+}
+
+/** Polska odmiana: 1 stuknięcie, 2–4 stuknięcia, 5+ stuknięć. */
+function forms(count: number, one: string, few: string, many: string): string {
+  if (count === 1) return one;
+  const last = count % 10;
+  const lastTwo = count % 100;
+  return last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? few : many;
+}
+
+export const tapsText = (count: number) => `${count} ${forms(count, "stuknięcie", "stuknięcia", "stuknięć")}`;
+export const keysText = (count: number) => `${count} ${forms(count, "klawisz", "klawisze", "klawiszy")}`;
+
+/** „Ekran główny 2 min → Dźwięk „sh” 12 min (140 stuk.) → …” */
+export const pagesText = (visit: UsageVisitView) =>
+  visit.pages
+    .map(
+      (page) =>
+        `${page.label.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "")} ${formatDuration(page.ms)}${
+          page.taps ? ` (${page.taps} stuk.)` : ""
+        }`,
+    )
+    .join(" → ");
+
+/** „34 min (aktywnie 25 min) · otwarta 3× · 412 stuknięć · 20 klawiszy” */
+export function usageLine(usage: { ms: number; activeMs: number; opens: number; taps: number; keys: number }): string {
+  const parts = [
+    `${formatDuration(usage.ms)} (aktywnie ${formatDuration(usage.activeMs)})`,
+    `otwarta ${usage.opens}×`,
+    tapsText(usage.taps),
+  ];
+  if (usage.keys > 0) parts.push(keysText(usage.keys));
+  return parts.join(" · ");
 }
 
 const mistakeText = (mistakes: LogMistake[]) =>
@@ -282,11 +450,20 @@ export function learningLogText(log: LogDay[], childName: string): string {
   const summary = logSummary(log);
   const lines = [
     `Dziennik nauki — ${childName}`,
-    `Sesje: ${summary.sessions}, czas: ${formatDuration(summary.ms)}, dni nauki: ${summary.days}. ` +
+    `Sesje: ${summary.sessions}, czas ćwiczeń: ${formatDuration(summary.ms)}, dni nauki: ${summary.days}. ` +
       summary.devices.map((d) => `${DEVICE_LABEL[d.device]}: ${d.sessions} (${formatDuration(d.ms)})`).join(", "),
   ];
+  if (summary.usage.opens > 0) lines.push(`Aplikacja: ${usageLine(summary.usage)}.`);
   for (const day of log) {
     lines.push("", `${day.label} — sesje: ${day.entries.length}, ${formatDuration(day.ms)}`);
+    if (day.usage) {
+      lines.push(`  Aplikacja: ${usageLine(day.usage)}`);
+      for (const visit of day.usage.visits) {
+        lines.push(
+          `    ${timeOf(visit.startTs)}–${timeOf(visit.endTs)} ${DEVICE_LABEL[visit.role]}: ${formatDuration(visit.ms)} (aktywnie ${formatDuration(visit.activeMs)}), ${tapsText(visit.taps)}${visit.keys ? `, ${keysText(visit.keys)}` : ""} — ${pagesText(visit)}`,
+        );
+      }
+    }
     for (const entry of [...day.entries].reverse()) {
       lines.push(
         `  ${timeOf(entry.startedTs)}–${timeOf(entry.endedTs)} (${formatDuration(entry.ms)}) ${entry.label} · ${DEVICE_LABEL[entry.device]} · ${MODE_LABEL[entry.mode]} · ${entry.result}`,
@@ -313,7 +490,7 @@ export function learningLogCsv(log: LogDay[]): string {
         timeOf(entry.endedTs),
         Math.round(entry.ms / 60000),
         entry.part === "dzwieki" ? "Dźwięki" : "Akademia",
-        entry.label.replace(/^\p{Extended_Pictographic}️?\s*/u, ""),
+        entry.label.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ""),
         DEVICE_LABEL[entry.device].replace(/^\S+\s/, ""),
         MODE_LABEL[entry.mode],
         entry.result,
@@ -324,5 +501,28 @@ export function learningLogCsv(log: LogDay[]): string {
     ),
   );
   // BOM — inaczej Excel czyta polskie litery jako krzaki.
-  return "﻿" + [header.join(";"), ...rows].join("\r\n");
+  return "\uFEFF" + [header.join(";"), ...rows].join("\r\n");
+}
+
+/** Arkusz użytkowania: jedno korzystanie z aplikacji w wierszu. */
+export function usageCsv(log: LogDay[]): string {
+  const header = ["data", "od", "do", "urządzenie", "w aplikacji (min)", "aktywnie (min)", "stuknięcia", "klawisze", "ekrany"];
+  const rows = log.flatMap((day) =>
+    (day.usage?.visits ?? []).map((visit) =>
+      [
+        day.key,
+        timeOf(visit.startTs),
+        timeOf(visit.endTs),
+        DEVICE_LABEL[visit.role].replace(/^\S+\s/, ""),
+        Math.round(visit.ms / 60000),
+        Math.round(visit.activeMs / 60000),
+        visit.taps,
+        visit.keys,
+        pagesText(visit),
+      ]
+        .map(csvCell)
+        .join(";"),
+    ),
+  );
+  return "\uFEFF" + [header.join(";"), ...rows].join("\r\n");
 }

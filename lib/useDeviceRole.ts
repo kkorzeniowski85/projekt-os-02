@@ -19,6 +19,11 @@ import type { DeviceRole } from "@/lib/progress/types";
 const PHONE_MAX = 700;
 const TABLET_MAX = 1180;
 
+/** Bez hooka — np. dla licznika użytkowania (lib/usage.ts). */
+export function detectDeviceRole(): DeviceRole {
+  return detect();
+}
+
 function detect(): DeviceRole {
   const width = window.innerWidth;
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
