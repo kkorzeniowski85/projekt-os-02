@@ -83,6 +83,9 @@ export const TALK_SETS: TalkSet[] = [
       { id: "this-elephant", q: "What's this?", qPl: "Co to jest?", emoji: "🐘", answer: "It's an elephant.", answerPl: "To słoń.", frame: "It's an ___.", options: [{ en: "elephant", emoji: "🐘" }, { en: "animal", emoji: "🐾" }] },
       { id: "hot-cold", q: "Is it hot or cold?", qPl: "Jest gorąco czy zimno?", emoji: "❄️", answer: "It's cold.", answerPl: "Jest zimno.", frame: "It's ___.", options: [{ en: "hot", emoji: "🔥" }, { en: "cold", emoji: "❄️" }] },
       { id: "this-bus", q: "What's this?", qPl: "Co to jest?", emoji: "🚌", answer: "It's a bus.", answerPl: "To autobus.", frame: "It's a ___.", options: [{ en: "bus", emoji: "🚌" }, { en: "car", emoji: "🚗" }] },
+      // Przegląd 2026-12-16: „What's this?” (jabłko) wciąż czasem z pomocą — jeszcze jedno
+      // takie pytanie, ze słowem z czytania (fish).
+      { id: "this-fish", q: "What's this?", qPl: "Co to jest?", emoji: "🐟", answer: "It's a fish.", answerPl: "To ryba.", frame: "It's a ___.", options: [{ en: "fish", emoji: "🐟" }, { en: "ship", emoji: "🚢" }] },
     ],
   },
   {

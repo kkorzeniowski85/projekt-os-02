@@ -774,7 +774,7 @@ export const LESSONS: Record<string, Lesson> = {
     heroId: "buzz",
     chant: "z — z — zzzz!",
     parentIntro:
-      "Tu jest łatwo: angielskie z brzmi tak samo jak polskie Z. To szybkie sprawdzenie, bez pułapki dla polskiego ucha. Jedyna rzecz do zapamiętania: po angielsku ten sam dźwięk bardzo często zapisuje się literą s (nose, dogs), dlatego w ćwiczeniu słuchania pojawiają się takie słowa.",
+      "Na początku słowa angielskie z brzmi jak polskie Z (zip, zoo). Pułapka jest na końcu słowa: po polsku mówimy „nos” i „wóz” tak samo, a po angielsku nose kończy się dźwięcznym zzz, a bus — syczącym sss. Do tego ten sam dźwięk z często zapisuje się literą s (nose), a s w bus, house, cats brzmi jak s. W słuchaniu nie patrzcie na literę: przeciągnijcie koniec słowa (nozzz / bussss) i połóżcie dłoń na gardle — przy z czuć brzęczenie, przy s nie.",
     listen: [
       { word: "zip", hasTarget: true, pl: "suwak", emoji: "🤐" },
       { word: "bus", hasTarget: false, pl: "autobus", emoji: "🚌" },
@@ -855,6 +855,9 @@ export const LESSONS: Record<string, Lesson> = {
       { word: "fish", graphemes: ["f", "i", "sh"], targetIndex: 2, pl: "ryba", emoji: "🐟" },
       { word: "shed", graphemes: ["sh", "e", "d"], targetIndex: 0, pl: "szopa", emoji: "🏚️" },
       { word: "wish", graphemes: ["w", "i", "sh"], targetIndex: 2, pl: "życzenie", emoji: "⭐" },
+      // Przegląd 2026-12-16: przy wyborze słowa dziecko wzięło "bush" zamiast "brush" —
+      // zgubiło "r" w zbitce. Sklejanie b-r-u-sh ćwiczy każdy dźwięk po kolei.
+      { word: "brush", graphemes: ["b", "r", "u", "sh"], targetIndex: 3, pl: "pędzel", emoji: "🖌️" },
     ],
     choice: [
       { answer: "ship", options: ["ship", "shop", "shed"], pl: "statek", emoji: "🚢" },
