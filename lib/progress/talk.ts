@@ -2,7 +2,8 @@
  * Plan Rozmowy z bohaterem: które pytania zadać dziś (lib/curriculum/talk.ts).
  *
  * „Rozmowa na dziś” = 5 pytań: najpierw te, które wróciły według planu FSRS
- * (lib/progress/srs.ts — ten sam co w Powtórce; pomyłka = odpowiedź z pomocą),
+ * (lib/progress/srs.ts — ten sam co w Powtórce; pomyłka = odpowiedź z pomocą;
+ * otwiera najłatwiejsze z nich, na rozgrzewkę),
  * potem nowe, po kolei przez zestawy. Pytania z pomocą wracają jeszcze w tej
  * samej rozmowie, na końcu (runda „Jeszcze raz”), i po czasie w kolejnych dniach.
  *
@@ -40,6 +41,16 @@ function spreadSameQuestions(entries: TalkEntry[]): TalkEntry[] {
   return out;
 }
 
+/**
+ * Rozgrzewka: rozmowę otwiera najłatwiejsze z pytań „z planu”, a najsłabsze
+ * idzie zaraz po nim. Wybór pytań się nie zmienia, tylko kolejność (przegląd
+ * 2026-12-27: pytanie z pomocą było za każdym razem pierwszym pytaniem rozmowy).
+ */
+function warmUpFirst(due: TalkEntry[]): TalkEntry[] {
+  if (due.length < 2) return due;
+  return [due[due.length - 1], ...due.slice(0, -1)];
+}
+
 export function todaysTalk(state: ProgressState, now = Date.now()): TalkEntry[] {
   const plans = talkPlans(state, now);
   const due = TALK_ENTRIES.filter((entry) => {
@@ -49,7 +60,7 @@ export function todaysTalk(state: ProgressState, now = Date.now()): TalkEntry[] 
     .sort((a, b) => (plans.get(a.key)!.recall ?? 1) - (plans.get(b.key)!.recall ?? 1))
     .slice(0, TALK_MAX_DUE);
   const fresh = TALK_ENTRIES.filter((entry) => !plans.has(entry.key));
-  const picked = [...due, ...fresh].slice(0, TALK_TODAY_COUNT);
+  const picked = [...warmUpFirst(due), ...fresh].slice(0, TALK_TODAY_COUNT);
   if (picked.length < TALK_TODAY_COUNT) {
     // Wszystko już było i nic nie wypada — najdawniej ćwiczone.
     const rest = TALK_ENTRIES.filter((entry) => !picked.includes(entry)).sort(
