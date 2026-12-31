@@ -13,6 +13,7 @@
  * 3:15, 3:15 pm, 15:15), polski tylko jako podpowiedź. Bez punktów.
  */
 
+import Link from "next/link";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ClockFace } from "@/components/akademia/ClockFace";
 import { Card, PageHeader, ParentTip } from "@/components/akademia/ui";
@@ -318,6 +319,13 @@ export default function ClockGuidePage() {
           </div>
         </Card>
       ))}
+
+      <Link
+        href="/matematyka/do-pelnej/"
+        className="flex min-h-12 items-center gap-2 self-start rounded-full bg-hero-lime/15 px-5 text-base font-bold text-hero-lime active:translate-y-0.5"
+      >
+        ⏱️ Ćwicz „minutes to” na kółku: ile zostaje do pełnej godziny →
+      </Link>
 
       <ParentTip title="Jak ćwiczyć w domu (dla rodzica)">
         <p>

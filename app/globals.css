@@ -89,6 +89,15 @@ html {
 
 /* Dziecko na tablecie/telefonie nie powinno przypadkiem zaznaczać tekstu
    podczas szybkiego stukania w karty. Panel rodzica ma zaznaczanie włączone. */
+/* Kółko z liczbami (components/akademia/NumberWheel.tsx) przewija się palcem —
+   pasek przewijania tylko by przeszkadzał. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .no-select {
   user-select: none;
   -webkit-user-select: none;
