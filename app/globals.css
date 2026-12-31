@@ -40,6 +40,9 @@
     background: #fff !important;
     color: #000;
   }
+  body::before {
+    display: none;
+  }
   main {
     max-width: none !important;
     margin: 0 !important;
@@ -47,24 +50,40 @@
   }
 }
 
-/* Wysokość tylko na html: body rośnie z treścią (min-h-dvh w layout.tsx),
-   więc dolny inset safe-area niżej wydłuża przewijanie zamiast leżeć pod
-   treścią długiej strony. */
+/* Wysokość tylko na html: body rośnie z treścią (min-h-full w layout.tsx — NIE
+   dvh: w aplikacji zainstalowanej na Androidzie dvh obejmuje też pasek
+   przycisków systemowych, więc każda strona była o ten pasek za wysoka i dawała
+   się przesuwać; film od rodzica, 2026-12-31), więc dolny inset safe-area niżej
+   wydłuża przewijanie zamiast leżeć pod treścią długiej strony. */
 html {
   height: 100%;
+  background: #10163a;
+  /* Bez „gumy” i rozciągania ekranu, gdy dziecko pociągnie palcem stronę, która
+     i tak się mieści (prośba rodzica 2026-12-31). */
+  overscroll-behavior-y: none;
 }
 
-body {
+/* Tło na osobnej, nieruchomej warstwie: nie jedzie z treścią i nie powtarza się
+   pasem pod spodem długich stron. Dół z zapasem — pod paskiem systemowym. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 -8rem;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(circle at 15% 12%, rgba(33, 212, 253, 0.28), transparent 45%),
     radial-gradient(circle at 85% 8%, rgba(255, 95, 162, 0.25), transparent 40%),
     radial-gradient(circle at 50% 95%, rgba(160, 107, 255, 0.3), transparent 55%),
     #10163a;
+}
+
+body {
   color: #f5f7ff;
   font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
   color-scheme: dark;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
 }
 
 /* iPhone z aplikacją na ekranie głównym: treść pod paskiem statusu i

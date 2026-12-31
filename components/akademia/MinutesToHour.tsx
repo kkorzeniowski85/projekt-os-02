@@ -42,7 +42,7 @@ function ClockWithGap({ hour, minute }: { hour: number; minute: number }) {
   const y = round(100 - r * Math.cos(angle));
   const large = 360 - minute * 6 > 180 ? 1 : 0;
   return (
-    <div className="relative aspect-square w-24 shrink-0 sm:w-[min(20rem,calc(100%-17rem))] landscape:w-52 [&>svg]:h-full [&>svg]:w-full">
+    <div className="relative aspect-square w-[min(28rem,calc(100%-11.5rem),max(16rem,calc(100svh-36rem)))] shrink-0 sm:w-[min(28rem,calc(100%-17rem),max(16rem,calc(100svh-36rem)))] landscape:w-[min(26rem,27vw,calc(100svh-11rem))] [&>svg]:h-full [&>svg]:w-full">
       <ClockFace hour={hour} minute={minute} />
       <svg viewBox="0 0 200 200" className="pointer-events-none absolute inset-0" aria-hidden>
         <path
@@ -98,7 +98,7 @@ export function MinutesToHour() {
   };
 
   return (
-    <Card className="flex flex-col items-center gap-5 p-4! landscape:flex-row-reverse landscape:justify-between landscape:gap-4">
+    <Card className="flex flex-col items-center gap-5 p-4! [@media(max-height:900px)]:gap-3 landscape:flex-row-reverse landscape:justify-between landscape:gap-4">
       <div className="flex w-full items-center justify-between gap-2 landscape:w-auto landscape:shrink-0 landscape:gap-6">
         <ClockWithGap hour={hour} minute={minute} />
 
@@ -142,7 +142,7 @@ export function MinutesToHour() {
 
       <div className="flex min-w-0 flex-1 flex-col items-center gap-3 text-center">
         <p className="font-black tabular-nums" aria-live="polite">
-          <span className="block text-8xl leading-none text-hero-lime">{left}</span>
+          <span className="block text-8xl leading-none text-hero-lime [@media(max-height:900px)]:text-7xl">{left}</span>
           {/* Te same słowa co w zdaniu niżej; „to go” (= zostało) myliło się z „to” przed godziną. */}
           <span className="text-2xl text-paper/80">
             {left === 1 ? "minute" : "minutes"} to {numberToWords((hour % 12) + 1)}

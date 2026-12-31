@@ -61,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <script dangerouslySetInnerHTML={{ __html: BETA_STORAGE_SCRIPT }} />
         </head>
       )}
-      <body className="min-h-dvh antialiased">
+      <body className="min-h-full antialiased">
         {TEST_MODE && (
           <div
             role="status"

@@ -29,7 +29,16 @@ export function VisualView({ visual, small = false }: { visual: Visual; small?: 
         </div>
       );
     case "clock":
-      return <ClockFace hour={visual.hour} minute={visual.minute} size={small ? 110 : 190} />;
+      return (
+        // Duży, ale zależny też od wysokości ekranu — odpowiedzi mają się zmieścić obok pytania.
+        <div
+          className={`aspect-square [&>svg]:h-full [&>svg]:w-full ${
+            small ? "w-[min(9rem,24svh)] sm:w-[min(13rem,36svh)]" : "shrink-0 w-[min(20rem,62vw,40svh)] landscape:w-[min(22rem,34vw,56svh)]"
+          }`}
+        >
+          <ClockFace hour={visual.hour} minute={visual.minute} />
+        </div>
+      );
     case "array":
       return <DotArray rows={visual.rows} cols={visual.cols} emoji={visual.emoji} small={small} />;
     case "sequence":

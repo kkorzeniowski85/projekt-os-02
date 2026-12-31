@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ClockFace } from "@/components/akademia/ClockFace";
 import { MinutesToHour } from "@/components/akademia/MinutesToHour";
-import { Card, PageHeader, ParentTip } from "@/components/akademia/ui";
+import { Card, ParentTip } from "@/components/akademia/ui";
 import { playText, unlockAudio } from "@/lib/akademia/audio";
 import {
   CLOCK_EXAMPLES,
@@ -353,31 +353,40 @@ export default function ClockGuidePage() {
   return (
     // Niski ekran (tablet w poziomie z paskiem Chrome): mniejsze odstępy, żeby całość się mieściła.
     <div className="flex flex-col gap-5 [@media(max-height:700px)]:-my-4 [@media(max-height:700px)]:gap-3">
-      <PageHeader title="Zegar po angielsku" subtitle="🕒 Akademia · jak powiedzieć i jak napisać godzinę" />
-      <div className="flex flex-wrap gap-2">
-        <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => setTab(item.id)}
-              className={`min-h-12 rounded-full px-5 text-base font-bold transition ${
-                tab === item.id ? "bg-hero-gold text-night" : "bg-white/10 text-paper hover:bg-white/15"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      {/* W poziomie tytuł, zakładki i powrót w jednym rzędzie — wysokość jest dla zegara. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
+        <h1 className="text-3xl font-black sm:text-4xl landscape:text-2xl xl:landscape:text-3xl">Zegar po angielsku</h1>
         <Link
-          href="/matematyka/time/"
-          className="flex min-h-12 items-center rounded-full border border-hero-cyan/50 bg-hero-cyan/15 px-5 text-base font-bold transition hover:bg-hero-cyan/25"
+          href="/"
+          className="flex min-h-11 shrink-0 items-center rounded-full bg-white/10 px-5 text-sm landscape:order-last"
         >
-          🎯 Ćwiczenie ▸
+          ← Baza
         </Link>
-      </div>
+        <div className="flex w-full flex-wrap gap-2 landscape:w-auto">
+          <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                onClick={() => setTab(item.id)}
+                className={`min-h-12 rounded-full px-5 text-base font-bold transition ${
+                  tab === item.id ? "bg-hero-gold text-night" : "bg-white/10 text-paper hover:bg-white/15"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <Link
+            href="/matematyka/time/"
+            className="flex min-h-12 items-center rounded-full border border-hero-cyan/50 bg-hero-cyan/15 px-5 text-base font-bold transition hover:bg-hero-cyan/25"
+          >
+            🎯 Ćwiczenie ▸
+          </Link>
+        </div>
+      </header>
       <div role="tabpanel">{tab === "clock" ? <ClockGuide /> : <MinutesToHour />}</div>
     </div>
   );

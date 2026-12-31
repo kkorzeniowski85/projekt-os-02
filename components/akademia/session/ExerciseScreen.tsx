@@ -159,10 +159,13 @@ function PromptBlock({
   exercise,
   needsTap,
   clearTap,
+  withVisual = true,
 }: {
   exercise: Exercise;
   needsTap: boolean;
   clearTap: () => void;
+  /** false, gdy obrazek stoi osobno — zegar obok pytania (ChoiceExercise). */
+  withVisual?: boolean;
 }) {
   const [showPl, setShowPl] = useState(false);
   const replay = () => {
@@ -180,7 +183,7 @@ function PromptBlock({
         </div>
       )}
 
-      {exercise.visual && exercise.visual.kind !== "passage" && <VisualView visual={exercise.visual} />}
+      {withVisual && exercise.visual && exercise.visual.kind !== "passage" && <VisualView visual={exercise.visual} />}
 
       {exercise.promptEn && !exercise.listenOnly && (
         <div className="flex max-w-2xl items-start gap-3">
@@ -526,36 +529,54 @@ function ChoiceExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt
     }
   }
 
+  const answers = (
+    <div className={`grid w-full max-w-3xl gap-3 ${COLUMNS[exercise.columns ?? (exercise.options.length === 4 ? 2 : exercise.options.length)] ?? COLUMNS[2]}`}>
+      {exercise.options.map((option) => {
+        const isAnswer = option.id === exercise.answer;
+        const state =
+          picked === null
+            ? "idle"
+            : isAnswer && resolved
+              ? "correct"
+              : isAnswer && inRepair
+                ? "target"
+                : option.id === picked
+                  ? "wrong"
+                  : "dim";
+        return (
+          <ChoiceButton
+            key={option.id}
+            option={option}
+            state={state}
+            mark={exercise.mark}
+            showSub={mode === "parent" || picked !== null}
+            disabled={resolved || (inRepair && !isAnswer)}
+            onPick={() => pick(option)}
+          />
+        );
+      })}
+    </div>
+  );
+  // Zegar w poziomie stoi obok pytania i odpowiedzi: jest duży, a całość dalej
+  // mieści się bez przewijania. W pionie — jak każdy obrazek, nad pytaniem.
+  const clockBeside = exercise.visual?.kind === "clock";
+
   return (
     <Card className="no-select flex flex-col items-center gap-5 text-center">
-      <PromptBlock exercise={exercise} needsTap={needsTap} clearTap={clearTap} />
-
-      <div className={`grid w-full max-w-3xl gap-3 ${COLUMNS[exercise.columns ?? (exercise.options.length === 4 ? 2 : exercise.options.length)] ?? COLUMNS[2]}`}>
-        {exercise.options.map((option) => {
-          const isAnswer = option.id === exercise.answer;
-          const state =
-            picked === null
-              ? "idle"
-              : isAnswer && resolved
-                ? "correct"
-                : isAnswer && inRepair
-                  ? "target"
-                  : option.id === picked
-                    ? "wrong"
-                    : "dim";
-          return (
-            <ChoiceButton
-              key={option.id}
-              option={option}
-              state={state}
-              mark={exercise.mark}
-              showSub={mode === "parent" || picked !== null}
-              disabled={resolved || (inRepair && !isAnswer)}
-              onPick={() => pick(option)}
-            />
-          );
-        })}
-      </div>
+      {clockBeside ? (
+        <div className="flex w-full flex-col items-center gap-5 landscape:flex-row landscape:justify-center landscape:gap-8">
+          <VisualView visual={exercise.visual!} />
+          <div className="flex w-full min-w-0 flex-col items-center gap-5 landscape:max-w-xl">
+            <PromptBlock exercise={exercise} needsTap={needsTap} clearTap={clearTap} withVisual={false} />
+            {answers}
+          </div>
+        </div>
+      ) : (
+        <>
+          <PromptBlock exercise={exercise} needsTap={needsTap} clearTap={clearTap} />
+          {answers}
+        </>
+      )}
 
       {inRepair && (
         <p className="text-sm font-bold text-hero-gold">
