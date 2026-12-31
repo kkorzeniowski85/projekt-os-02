@@ -55,9 +55,11 @@ export function NumberWheel({
     if (!el) return;
     targetRef.current = next;
     clearTimeout(targetTimer.current);
-    // Zapas na wypadek, gdyby przeglądarka nie doprowadziła przewijania do celu
-    // albo dziecko w tym czasie samo zakręciło: bierzemy liczbę, która stoi na środku.
+    // Zapas: na wolnym urządzeniu płynne przewijanie może nie zdążyć — wtedy
+    // przeskakujemy do celu (dawniej liczba wracała do poprzedniej). Gdy dziecko
+    // w tym czasie samo zakręciło (takeOver), bierzemy liczbę ze środka.
     targetTimer.current = setTimeout(() => {
+      if (targetRef.current !== null) el.scrollTo({ top: targetRef.current * ITEM, behavior: "auto" });
       targetRef.current = null;
       choose(Math.round(el.scrollTop / ITEM));
     }, 700);
@@ -84,6 +86,11 @@ export function NumberWheel({
     choose(at);
   };
 
+  /** Palec albo kółko myszy na liczniku: od teraz liczy się to, co stoi na środku. */
+  const takeOver = () => {
+    targetRef.current = null;
+  };
+
   const step = (delta: number) => {
     const next = Math.max(0, Math.min(count - 1, indexRef.current + delta));
     choose(next);
@@ -108,6 +115,8 @@ export function NumberWheel({
         <div
           ref={scroller}
           onScroll={onScroll}
+          onPointerDown={takeOver}
+          onWheel={takeOver}
           tabIndex={0}
           role="spinbutton"
           aria-label={label}

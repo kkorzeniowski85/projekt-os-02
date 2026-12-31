@@ -24,6 +24,7 @@ import { NumberWheel } from "@/components/akademia/NumberWheel";
 import { Card } from "@/components/akademia/ui";
 import { playText, unlockAudio } from "@/lib/akademia/audio";
 import { sayTime } from "@/lib/akademia/curriculum/clockGuide";
+import { numberToWords } from "@/lib/akademia/curriculum/numbers";
 import { MINUTES_FROM, MINUTES_TO, hintSteps, minutesLeft } from "@/lib/akademia/curriculum/minutesTo";
 
 /** Zegar z zaznaczonym kawałkiem, którego brakuje do pełnej godziny (od wskazówki do 12). */
@@ -96,7 +97,10 @@ export function MinutesToHour() {
       <div className="flex min-w-0 flex-col items-center gap-3 text-center">
         <p className="font-black tabular-nums" aria-live="polite">
           <span className="block text-8xl leading-none text-hero-gold">{left}</span>
-          <span className="text-xl text-paper/80">{left === 1 ? "minute" : "minutes"} to go</span>
+          {/* Te same słowa co w zdaniu niżej; „to go” (= zostało) myliło się z „to” przed godziną. */}
+          <span className="text-2xl text-paper/80">
+            {left === 1 ? "minute" : "minutes"} to {numberToWords((hour % 12) + 1)}
+          </span>
         </p>
         <button
           type="button"
