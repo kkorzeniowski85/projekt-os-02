@@ -2929,15 +2929,6 @@ export function getTopic(id: string): Topic | undefined {
   return TOPICS_BY_ID[id];
 }
 
-export function hasTopic(id: string): boolean {
-  return id in TOPICS_BY_ID;
-}
-
-/** Kolejność w module = kolejność w tablicy TOPICS (od najpilniejszego). */
-export function topicIndex(id: string): number {
-  return TOPICS.findIndex((topic) => topic.id === id);
-}
-
 /** Ile pozycji materiału ma temat — do pokazania na kafelku. */
 export function topicSize(topic: Topic): number {
   return (

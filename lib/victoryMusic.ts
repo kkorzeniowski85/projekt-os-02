@@ -77,10 +77,6 @@ const CHORDS: Chord[] = [
 /** Ostinato smyczków: ósemki „pryma-pryma-kwinta” — to ono daje pęd. */
 const OSTINATO = [0, 0, 7, 0, 0, 7, 0, 7];
 const THEME_BEATS = 24;
-const TOTAL_BEATS = 31;
-
-/** Długość muzyki bez wybrzmienia pogłosu, w sekundach. */
-export const HERO_ANTHEM_SECONDS = TOTAL_BEATS * BEAT;
 
 function noiseBuffer(context: BaseAudioContext, seconds: number, shape: (t: number) => number, channels = 1) {
   const length = Math.floor(context.sampleRate * seconds);

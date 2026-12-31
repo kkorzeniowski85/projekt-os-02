@@ -121,12 +121,3 @@ export const RHYMES: Rhyme[] = [
     ],
   },
 ];
-
-export const RHYMES_BY_ID: Record<string, Rhyme> = Object.fromEntries(
-  RHYMES.map((rhyme) => [rhyme.id, rhyme]),
-);
-
-/** Pełny tekst rymowanki — dla generatora nagrań (jeden plik na rymowankę). */
-export function rhymeText(rhyme: Rhyme): string {
-  return rhyme.lines.map((line) => line.en).join("\n");
-}

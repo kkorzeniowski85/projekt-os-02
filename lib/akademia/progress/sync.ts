@@ -242,16 +242,6 @@ export function adoptFromLiga(): boolean {
   return true;
 }
 
-/**
- * Akademia ma własny kod, a Liga na tym urządzeniu inny: urządzenia mogą być
- * w dwóch osobnych obiegach. Panel rodzica pokazuje wtedy ostrzeżenie.
- */
-export function ligaCodeMismatch(): boolean {
-  if (!status.code || status.fromLiga) return false;
-  const liga = ligaSyncCode();
-  return Boolean(liga) && liga !== status.code;
-}
-
 /** Przejście na kod rodziny z Ligi (decyzja rodzica po ostrzeżeniu). */
 export function switchToLigaCode(): boolean {
   // Wersja testowa (lib/testMode.ts): bez synchronizacji — patrz TEST_MODE.

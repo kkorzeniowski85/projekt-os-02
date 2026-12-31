@@ -94,7 +94,7 @@ export function sayTimePl(hour12: number, minute: number): string {
 }
 
 /** Krótkie „dlaczego” pod wymową — reguła past / to. */
-export function ruleTime(hour12: number, minute: number): string {
+export function ruleTime(minute: number): string {
   if (minute === 0) return "o'clock — długa wskazówka stoi na 12.";
   if (minute === 30) return "half past — pół godziny PO tej godzinie. Uwaga: po polsku „wpół do” NASTĘPNEJ!";
   if (minute < 30) return "past = po. Do połowy tarczy liczymy minuty PO godzinie, która minęła.";

@@ -503,20 +503,6 @@ export function playSound(sound: Sound, options: PlayOptions = {}): Promise<Play
   }
 }
 
-/** Ścieżka nagrania dla dźwięku z ćwiczenia — do audytu. */
-export function soundClipPath(sound: Sound): string {
-  switch (sound.kind) {
-    case "number":
-      return numberClipPath(sound.value);
-    case "fact":
-      return factEqualsClipPath(sound.a, sound.b);
-    case "factQuestion":
-      return factQuestionClipPath(sound.a, sound.b);
-    case "text":
-      return textClipPath(sound.value);
-  }
-}
-
 export type SequenceStep =
   | { kind: "number"; value: number; onStart?: () => void }
   | { kind: "text"; value: string; onStart?: () => void };

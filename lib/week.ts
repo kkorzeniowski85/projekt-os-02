@@ -15,14 +15,14 @@ import { getTalkEntry } from "@/lib/curriculum/talk";
 import type { ProgressState as LigaState } from "@/lib/progress/types";
 
 export const WEEK_GOAL_DAYS = 5;
-const DAY_MS = 86_400_000;
 
 /** Poniedziałek 00:00 bieżącego tygodnia. */
 export function weekStart(now = Date.now()): number {
   const date = new Date(now);
   date.setHours(0, 0, 0, 0);
   const offset = (date.getDay() + 6) % 7; // pon = 0
-  return date.getTime() - offset * DAY_MS;
+  date.setDate(date.getDate() - offset); // przez kalendarz — tydzień ze zmianą czasu ma 167 albo 169 h
+  return date.getTime();
 }
 
 /** Siedem dni tygodnia: czy był dzień nauki (sesja w którymkolwiek dziale). */
@@ -30,8 +30,7 @@ export function weekDays(liga: LigaState, akademia: AkademiaState, now = Date.no
   const start = weekStart(now);
   const days = Array<boolean>(7).fill(false);
   const mark = (ts: number) => {
-    const index = Math.floor((ts - start) / DAY_MS);
-    if (index >= 0 && index < 7) days[index] = true;
+    if (weekStart(ts) === start) days[(new Date(ts).getDay() + 6) % 7] = true;
   };
   for (const session of liga.sessions) mark(session.endedTs);
   for (const session of akademia.sessions) mark(session.endedTs);
@@ -102,7 +101,7 @@ export function weekReport(liga: LigaState, akademia: AkademiaState, now = Date.
   );
   for (const attempt of akademiaFirst) {
     if (attempt.correct !== false) continue;
-    const label = `🎓 ${attempt.item.replace("x", " × ")}`;
+    const label = `🎓 ${attempt.item.replace(/^(\d+)x(\d+)$/, "$1 × $2")}`;
     misses.set(label, (misses.get(label) ?? 0) + 1);
   }
   const topMisses = [...misses.entries()]

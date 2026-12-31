@@ -77,7 +77,12 @@ export function isFactDue(state: FactState | undefined, now: number): boolean {
  *
  *  - trening: awans TYLKO za powtórkę w terminie. Poprawnie i szybko → pudełko
  *    wyżej (nowy, od razu znany fakt skacze na 2 — to wiedza przyniesiona z
- *    polskiej szkoły); poprawnie, ale wolno → bez awansu. Trafienie przed
+ *    polskiej szkoły); poprawnie, ale wolno → też wyżej, lecz najwyżej tuż
+ *    pod płynność (pudełko 3): „płynnie” trzeba zdobyć szybkością. Do
+ *    2026-12-31 wolne trafienie nie awansowało wcale i dziecko, które dobrze
+ *    LICZY, ale jeszcze nie pamięta, zostawało z całą tabliczką w pudełku 1:
+ *    te same działania co trening i żadnych nowych (bramka „weak”).
+ *    Trafienie przed
  *    terminem (druga tura tej samej sesji, fakty „dla pewności siebie") to
  *    ćwiczenie, nie dowód trwałej pamięci — nie rusza pudełka ani terminu.
  *    Bez tej zasady fakt był „płynny" po jednym pięciominutowym treningu;
@@ -114,7 +119,8 @@ export function nextFactState(
     dueTs = outcome.ts + FACT_RULES.intervalsDays[box] * DAY;
     if (kind === "mock") dueTs = Math.min(base.dueTs, dueTs);
   } else if (kind !== "mock" && due) {
-    box = fast ? Math.min(FACT_RULES.maxBox, Math.max(box, 1) + 1) : Math.max(box, 1);
+    const ceiling = fast ? FACT_RULES.maxBox : FACT_RULES.fluentBox - 1;
+    box = Math.min(ceiling, Math.max(box, 1) + 1);
     dueTs = outcome.ts + FACT_RULES.intervalsDays[box] * DAY;
   }
 

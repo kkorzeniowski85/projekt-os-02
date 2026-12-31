@@ -245,7 +245,7 @@ function ClockGuide() {
               It&apos;s {said}
               {day === "midday" || day === "midnight" ? ` — ${day}` : ` ${day}`}.
             </p>
-            <p className="min-h-[2.5rem] text-sm text-hero-gold">{ruleTime(hour12, minute)}</p>
+            <p className="min-h-[2.5rem] text-sm text-hero-gold">{ruleTime(minute)}</p>
             {sentence && (
               <div className="flex flex-col gap-1 rounded-2xl bg-white/5 p-3">
                 <SayButton text={sentence.en} />

@@ -109,10 +109,6 @@ export function wordClipPath(word: string): string {
   return `${wordClipBase(word)}.mp3`;
 }
 
-export function phonemeClipPath(soundId: string): string {
-  return `${phonemeClipBase(soundId)}.mp3`;
-}
-
 // --- Dwa głosy lektorów (lib/voices.ts) ----------------------------------------
 
 type VoicedKind = "words" | "phrases";
@@ -1023,8 +1019,8 @@ export async function playVictoryFanfare(stars = 2): Promise<void> {
   limiter.connect(context.destination);
 
   const C3 = 130.81, F3 = 174.61, G3 = 196.0, C4 = 261.63;
-  const G4 = 392.0, A4 = 440.0, B4 = 493.88;
-  const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99;
+  const G4 = 392.0;
+  const C5 = 523.25, E5 = 659.25, F5 = 698.46, G5 = 783.99;
   const A5 = 880.0, B5 = 987.77, C6 = 1046.5, D6 = 1174.66, E6 = 1318.51;
 
   const T = "sawtooth" as const;

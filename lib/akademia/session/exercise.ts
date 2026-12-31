@@ -139,11 +139,6 @@ export type Exercise = Base &
 
 export type ExerciseKind = Exercise["kind"];
 
-/** Czy ćwiczenie w ogóle ocenia (i zapisuje próbę). */
-export function isScored(exercise: Exercise): boolean {
-  return exercise.kind !== "learn" && exercise.kind !== "passage";
-}
-
 /** Słowo z tekstu do porównania w „Find and copy": małe litery, bez interpunkcji. */
 export function normalizeWord(word: string): string {
   return word

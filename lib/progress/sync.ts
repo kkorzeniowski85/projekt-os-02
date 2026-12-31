@@ -468,8 +468,8 @@ function opisWyjatku(blad: unknown): string {
 /**
  * Czy mamy coś, czego skrzynka jeszcze nie widziała?
  *
- * Celowo patrzymy tylko na sesje, imię i znaczniki resetu/przywrócenia, a NIE
- * na dziennik prób. Próby i tak zawsze przyjeżdżają razem z sesją (zapisuje je
+ * Celowo patrzymy tylko na sesje, imię, decyzje rodzica i znaczniki
+ * resetu/przywrócenia, a NIE na dziennik prób. Próby i tak zawsze przyjeżdżają razem z sesją (zapisuje je
  * ten sam commit), więc nic nam nie umyka — a gdybyśmy je tu liczyli,
  * przycięcie dziennika przy limicie rozmiaru zapętliłoby wysyłkę: skrzynka
  * miałaby na stałe mniej prób niż my, więc każdy obieg uznawałby, że trzeba
@@ -483,6 +483,11 @@ function mamyWiecej(merged: ProgressState, zdalny: ProgressState): boolean {
     // Imię porównujemy razem ze znacznikiem: sam tekst mógłby się zgadzać,
     // a znacznik nie, i wtedy inne urządzenie przy remisie wybrałoby inaczej.
     (merged.childNameTs ?? 0) !== (zdalny.childNameTs ?? 0) ||
+    // „Słowa, które uciekają”: decyzja z telefonu rodzica ma dojść na tablet od
+    // razu, nie dopiero z następną sesją zrobioną na telefonie (czyli nigdy).
+    Object.entries(merged.itemDecisions ?? {}).some(
+      ([klucz, decyzja]) => decyzja.ts > (zdalny.itemDecisions?.[klucz]?.ts ?? 0),
+    ) ||
     // Po resecie mamy MNIEJ sesji niż skrzynka, a i tak trzeba wysłać — inaczej
     // skrzynka dalej rozdawałaby skasowany postęp. To samo przy przywróceniu.
     (merged.resetTs ?? 0) > (zdalny.resetTs ?? 0) ||

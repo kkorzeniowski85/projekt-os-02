@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SessionRunner } from "@/components/session/SessionRunner";
 import { getLesson, LESSONS } from "@/lib/curriculum/lessons";
@@ -10,6 +11,12 @@ export function generateStaticParams() {
 
 /** Build statyczny: żadnych tras poza wygenerowanymi wyżej. */
 export const dynamicParams = false;
+
+/** Tytuł karty: „Dźwięk sh · Liga”. */
+export async function generateMetadata({ params }: { params: Promise<{ soundId: string }> }): Promise<Metadata> {
+  const sound = getSound((await params).soundId);
+  return { title: sound ? `Dźwięk ${sound.grapheme}` : "Dźwięk" };
+}
 
 export default async function SessionPage({
   params,

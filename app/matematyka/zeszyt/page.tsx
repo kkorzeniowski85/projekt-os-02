@@ -74,7 +74,7 @@ export default function NotebookPage() {
         <ul className="flex flex-col gap-3">
           {NOTEBOOK_NOTATION.map((item) => (
             <li key={item.shown} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
-              <span className="font-reading min-w-56 whitespace-pre text-4xl font-black tabular-nums">{item.shown}</span>
+              <span className="font-reading min-w-56 whitespace-pre-wrap text-4xl font-black tabular-nums">{item.shown}</span>
               <span className="text-base leading-snug text-paper/90">{item.pl}</span>
             </li>
           ))}

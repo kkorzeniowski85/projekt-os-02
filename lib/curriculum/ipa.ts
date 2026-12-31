@@ -94,7 +94,3 @@ export function trickyHint(grapheme: string): string | undefined {
   }
   return undefined;
 }
-
-export function ipaFor(grapheme: string): string | undefined {
-  return IPA_BY_GRAPHEME[grapheme];
-}

@@ -737,7 +737,10 @@ const FILL_PARALLEL = 3;
 const FULL_APP = PREFIX === "liga-dzwiekow-";
 /** Trwający krok — kolejne prośby czekają na niego. */
 let fillRun = null;
-/** Pliki JS/CSS już przejrzane w poszukiwaniu kolejnych (w tym życiu SW). */
+/**
+ * Pliki JS/CSS już przejrzane w poszukiwaniu kolejnych, gdy wszystko, na co
+ * wskazują, jest w pamięci (w tym życiu SW) — nie przeglądamy ich drugi raz.
+ */
 const scannedStatic = new Set();
 
 function meteredConnection() {
@@ -761,6 +764,7 @@ function clipPriority(name) {
 async function storeStatic(cache, have, text) {
   const queue = [...staticRefs(text)];
   const seen = new Set(queue);
+  const scanned = [];
   for (let i = 0; i < queue.length && i < 400; i++) {
     const ref = queue[i];
     const key = keyOf(ref);
@@ -775,7 +779,7 @@ async function storeStatic(cache, have, text) {
       have.add(key);
     }
     if (!/\.(js|css)$/.test(ref) || scannedStatic.has(key)) continue;
-    scannedStatic.add(key);
+    scanned.push(key);
     response = response ?? (await cache.match(ref));
     if (!response) continue;
     for (const next of staticRefs(await response.text())) {
@@ -785,6 +789,9 @@ async function storeStatic(cache, have, text) {
       }
     }
   }
+  // Dopiero po komplecie: zerwane łącze w połowie nie może sprawić, że następna
+  // próba uzna plik za przejrzany i zapisze stronę bez jego dalszych części.
+  for (const key of scanned) scannedStatic.add(key);
   return true;
 }
 
@@ -798,8 +805,9 @@ async function whileTime(items, timeLeft, task) {
       // Pełna pamięć urządzenia — dalsze próby nic nie dadzą.
       if (result && result.name === "QuotaExceededError") throw result;
     }
-    // Same porażki = brak sieci; nie męczymy dalej.
-    if (results.every((result) => result !== true)) break;
+    // Same porażki = brak sieci; nie męczymy dalej. „missing” (404) to nie
+    // brak sieci — kilka brakujących plików nie może zatrzymać całej reszty.
+    if (results.every((result) => result !== true && result !== "missing")) break;
   }
   return done;
 }
@@ -852,6 +860,7 @@ async function fillStep() {
         // Właśnie pobiera je odtwarzacz — nie dublujemy.
         if (clipDownloads.has(key)) return true;
         const fresh = await fetchFull(key, { cache: "no-cache" }, CLIP_FETCH_MS);
+        if (fresh.status === 404) return "missing";
         if (fresh.status !== 200) return false;
         await storeClip(cache, key, fresh.buffer, fresh.headers);
         have.add(key);
@@ -890,7 +899,10 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (!fillRun) {
-    fillRun = fillStep()
+    // Po trwającej aktualizacji: ona sprząta pliki starych stron i nie zna
+    // tych, które w tej samej chwili dopisywałoby pobieranie.
+    fillRun = (deployCheck ? deployCheck.done : Promise.resolve())
+      .then(() => fillStep())
       .catch(() => ({ stopped: "error" }))
       .finally(() => {
         fillRun = null;

@@ -199,7 +199,3 @@ export function soundIndex(id: string): number {
   return SOUNDS.findIndex((sound) => sound.id === id);
 }
 
-export function nextSoundAfter(id: string): Sound | undefined {
-  const index = soundIndex(id);
-  return index >= 0 ? SOUNDS[index + 1] : undefined;
-}
