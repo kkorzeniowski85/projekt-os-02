@@ -44,7 +44,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Celebration } from "@/components/Celebration";
 import { HeroAvatar } from "@/components/HeroAvatar";
 import { bonusOrder, spreadSame } from "@/lib/session/spread";
+import { NavButton, StepButtons } from "@/components/nav";
 import { InterruptDialog } from "@/components/session/InterruptDialog";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
+import { useSessionSave, type SavedSession } from "@/components/session/useSessionSave";
 import { Echo, SceneScreen, type SpeakingLevel } from "@/components/session/Speaking";
 import {
   BigButton,
@@ -85,6 +88,7 @@ import { speakingLevel } from "@/lib/progress/rules";
 import { useProgress, type PendingAttempt, type SessionOutcome } from "@/lib/progress/store";
 import type { DeviceRole, SessionMode, TopicStatus } from "@/lib/progress/types";
 import { readSettings } from "@/lib/settings";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 
@@ -319,7 +323,7 @@ function buildScreens(
 
 export function VocabRunner({ topic, review = false }: { topic: Topic; review?: boolean }) {
   const { role } = useDeviceRole();
-  const { commitSession, state } = useProgress();
+  const { state } = useProgress();
   const hero = getHero(topic.heroId);
 
   const [stage, setStage] = useState<"intro" | "running" | "done">("intro");
@@ -342,11 +346,10 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
    */
   const attemptsByIndexRef = useRef(new Map<number, PendingAttempt[]>());
   const frontierRef = useRef(0);
-  const startedTsRef = useRef(0);
   /** Indeks pierwszego ekranu rundy bonusowej; null = bonus jeszcze nie ruszyl. */
   const bonusStartRef = useRef<number | null>(null);
-  /** Wynik zapisany przy wejściu w bonus — ekran nagrody pokazuje właśnie jego. */
-  const outcomeRef = useRef<SessionOutcome | null>(null);
+  /** „Wyjdź bez zapisu” — wyjście z ekranu nic już nie zapisuje. */
+  const porzuconaRef = useRef(false);
   /**
    * Poziom podpowiedzi zwrotów — policzony przy starcie i stały do końca sesji.
    * Nie może skoczyć w środku scenki dlatego, że dziecko właśnie dobrze
@@ -354,61 +357,88 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
    */
   const levelOfRef = useRef<(phraseEn: string) => SpeakingLevel>(() => 0);
 
+  // Wyjście w połowie zapisuje zrobioną część i zostawia przebieg do dokończenia.
+  const live = useRef({ stage, mode, screens });
+  live.current = { stage, mode, screens };
+  const { begin, resume, commit, keep, forget, committed } = useSessionSave<Screen>({
+    resumeKey: `slownictwo/${topic.id}`,
+    soundId: topic.id,
+    track: "vocab",
+    active: () => live.current.stage === "running" && bonusStartRef.current === null && !porzuconaRef.current,
+    snapshot: () => ({
+      mode: live.current.mode,
+      screens: live.current.screens,
+      frontier: frontierRef.current,
+      answers: [...attemptsByIndexRef.current.entries()]
+        .sort(([a], [b]) => a - b)
+        .flatMap(([screen, list]) => list.map((attempt): [number, PendingAttempt] => [screen, attempt])),
+    }),
+  });
+
   useEffect(() => primeSpeech(), []);
   // Od startu do ekranu nagrody aktualizacja aplikacji nie przeładuje strony.
   useBusy(stage === "running");
+
+  /** Poziomy podpowiedzi zamrożone na tę sesję (patrz levelOfRef). */
+  const zamrozPoziomy = useCallback(() => {
+    const cache = new Map<string, SpeakingLevel>();
+    levelOfRef.current = (phraseEn) => {
+      let level = cache.get(phraseEn);
+      if (level === undefined) {
+        level = speakingLevel(state, phraseEn);
+        cache.set(phraseEn, level);
+      }
+      return level;
+    };
+    return levelOfRef.current;
+  }, [state]);
 
   const start = useCallback(
     (chosenMode: SessionMode) => {
       // Kliknięcie startu to gest użytkownika — jedyny moment, w którym iOS
       // pozwala „odblokować" audio na resztę sesji.
       unlockAudio();
-      const cache = new Map<string, SpeakingLevel>();
-      const levelOf = (phraseEn: string): SpeakingLevel => {
-        let level = cache.get(phraseEn);
-        if (level === undefined) {
-          level = speakingLevel(state, phraseEn);
-          cache.set(phraseEn, level);
-        }
-        return level;
-      };
-      levelOfRef.current = levelOf;
+      const levelOf = zamrozPoziomy();
       setMode(chosenMode);
       setScreens(buildScreens(topic, role, chosenMode, levelOf, review));
       attemptsByIndexRef.current = new Map();
       frontierRef.current = 0;
       bonusStartRef.current = null;
-      outcomeRef.current = null;
-      startedTsRef.current = Date.now();
+      porzuconaRef.current = false;
+      begin();
       setFrontier(0);
       setIndex(0);
       setOutcome(null);
       setStage("running");
     },
-    [topic, role, state, review],
+    [topic, role, review, begin, zamrozPoziomy],
   );
 
-  const zapisz = useCallback(
-    () =>
-      commitSession({
-        soundId: topic.id,
-        track: "vocab",
-        mode,
-        device: role,
-        startedTs: startedTsRef.current,
-        endedTs: Date.now(),
-        attempts: [...attemptsByIndexRef.current.entries()]
-          .sort(([a], [b]) => a - b)
-          .flatMap(([, list]) => list),
-      }),
-    [commitSession, mode, role, topic.id],
-  );
+  /** „Wróć do przerwanego”: te same zadania, od miejsca przerwania. */
+  const wznow = (saved: Resume<SavedSession<Screen>>) => {
+    unlockAudio();
+    zamrozPoziomy();
+    resume(saved);
+    setMode(saved.data.mode);
+    setScreens(saved.data.screens);
+    const map = new Map<number, PendingAttempt[]>();
+    for (const [screen, attempt] of saved.data.answers) map.set(screen, [...(map.get(screen) ?? []), attempt]);
+    attemptsByIndexRef.current = map;
+    frontierRef.current = saved.data.frontier;
+    bonusStartRef.current = null;
+    porzuconaRef.current = false;
+    setFrontier(saved.data.frontier);
+    setIndex(saved.data.frontier);
+    setOutcome(null);
+    setStage("running");
+  };
 
   const finish = useCallback(() => {
-    // Po rundzie bonusowej sesja jest już zapisana — drugi zapis zdublowałby ją.
-    setOutcome(outcomeRef.current ?? zapisz());
+    // Po rundzie bonusowej sesja jest już zapisana — `commit` odda ten sam wynik.
+    setOutcome(commit());
+    forget();
     setStage("done");
-  }, [zapisz]);
+  }, [commit, forget]);
 
   /**
    * Ocena ekranu — pierwszy wybór dla danej pozycji jest ostateczny, kolejne
@@ -422,7 +452,8 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
     const list = map.get(frontierRef.current) ?? [];
     if (list.some((saved) => saved.item === attempt.item)) return;
     map.set(frontierRef.current, [...list, attempt]);
-  }, []);
+    keep();
+  }, [keep]);
 
   /** Ekran ukończony — dalej. Ekrany bez oceny (poznanie słowa) wołają tylko to. */
   const onNext = useCallback(() => {
@@ -430,7 +461,8 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
     frontierRef.current = nastepny;
     setFrontier(nastepny);
     setIndex(nastepny);
-  }, []);
+    keep();
+  }, [keep]);
 
   // Ostatni ekran przerobiony → runda bonusowa albo koniec.
   //
@@ -461,20 +493,21 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
         // Wynik zapadł przy pierwszym podejściu, więc zapisujemy go TERAZ:
         // wyjście w trakcie bonusu (albo zamknięcie aplikacji) nie może
         // zgubić ukończonej sesji.
-        outcomeRef.current = zapisz();
+        commit();
+        forget();
         bonusStartRef.current = screens.length;
         setScreens((previous) => [...previous, ...doBonusu]);
         return; // frontier zostaje — sesja biegnie dalej po dodanych ekranach
       }
     }
     finish();
-  }, [stage, frontier, screens, finish, zapisz]);
+  }, [stage, frontier, screens, finish, commit, forget]);
 
   const screen = screens[index];
   const powtorka = index < frontier;
 
   if (stage === "intro") {
-    return <IntroScreen topic={topic} onStart={start} role={role} />;
+    return <IntroScreen topic={topic} onStart={start} onResume={wznow} role={role} />;
   }
 
   if (stage === "done" && outcome) {
@@ -500,34 +533,25 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
               .filter((attempt) => attempt.correct !== null).length
           }
           zapisane={bonusStartRef.current !== null}
-          onZapisz={zapisz}
+          zapisanaCzesc={committed > 0}
+          onPorzuc={() => {
+            porzuconaRef.current = true;
+            forget();
+          }}
           onWroc={() => setPytanieOWyjscie(false)}
         />
       )}
 
       <div className="flex flex-col gap-4">
         <header className="flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => setPytanieOWyjscie(true)}
-            className="text-sm text-paper/60 underline"
-          >
-            ← Przerwij
-          </button>
+          <NavButton onClick={() => setPytanieOWyjscie(true)}>← Przerwij</NavButton>
           <StepDots total={screens.length} current={index} />
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Cofanie po ukończonych ekranach — powtórka, nie druga próba. */}
-            {index > 0 && (
-              <button
-                type="button"
-                onClick={() => setIndex((previous) => Math.max(0, previous - 1))}
-                aria-label="Poprzedni ekran"
-                title="Wróć do poprzedniego ekranu"
-                className="flex min-h-9 min-w-9 items-center justify-center rounded-full bg-white/10 text-lg"
-              >
-                ↩
-              </button>
-            )}
+            <StepButtons
+              onBack={index > 0 ? () => setIndex((previous) => Math.max(0, previous - 1)) : undefined}
+              onForward={powtorka ? () => setIndex((previous) => Math.min(frontier, previous + 1)) : undefined}
+            />
             <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-bold">
               <span aria-hidden>{topic.emoji}</span> {topic.titlePl}
             </span>
@@ -705,12 +729,15 @@ export function VocabRunner({ topic, review = false }: { topic: Topic; review?: 
 function IntroScreen({
   topic,
   onStart,
+  onResume,
   role,
 }: {
   topic: Topic;
   onStart: (mode: SessionMode) => void;
+  onResume: (saved: Resume<SavedSession<Screen>>) => void;
   role: DeviceRole;
 }) {
+  const przerwane = useResume<SavedSession<Screen>>(`slownictwo/${topic.id}`);
   const hero = getHero(topic.heroId);
   const phone = role === "phone";
   const maScenki = topic.phrases.some((phrase) => phraseScene(phrase.en).length > 0);
@@ -725,9 +752,9 @@ function IntroScreen({
 
   return (
     <div className={`flex flex-col items-center text-center ${phone ? "gap-4" : "gap-6"}`}>
-      <Link href="/slownictwo" className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+      <NavButton href="/slownictwo" className="self-start">
         ← Wróć
-      </Link>
+      </NavButton>
 
       <div className="flex flex-col items-center gap-2">
         <HeroAvatar hero={hero} size={phone ? 120 : 170} />
@@ -740,6 +767,7 @@ function IntroScreen({
       <h1 className="text-3xl font-black">{topic.titlePl}</h1>
       <p className="max-w-md text-lg text-hero-gold">{topic.goalPl}</p>
 
+      <ResumeOffer saved={przerwane} onResume={() => przerwane && onResume(przerwane)} />
       {!phone && parentTip}
 
       <div className="flex w-full max-w-xl flex-col gap-3 sm:flex-row">

@@ -10,9 +10,10 @@
  * jaki wskazuje historia.
  */
 
-import Link from "next/link";
 import { useCallback, useState } from "react";
+import { NavButton } from "@/components/nav";
 import { SceneScreen, type SpeakingLevel } from "@/components/session/Speaking";
+import { useBackStep } from "@/lib/backNavigation";
 import { unlockAudio } from "@/lib/audio";
 import { type Phrase, type Topic } from "@/lib/curriculum/vocab";
 import { phraseScene } from "@/lib/curriculum/vocabParent";
@@ -42,16 +43,14 @@ export function ScenkiList({ topic }: { topic: Topic }) {
     [state],
   );
 
+  useBackStep(open ? () => setOpen(null) : null);
+
   if (open) {
     return (
       <div className="flex flex-col gap-4">
-        <button
-          type="button"
-          onClick={() => setOpen(null)}
-          className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm"
-        >
+        <NavButton onClick={() => setOpen(null)} className="self-start">
           ← Wróć do scenek
-        </button>
+        </NavButton>
         <SceneScreen
           key={open.en}
           phrase={open}
@@ -77,12 +76,7 @@ export function ScenkiList({ topic }: { topic: Topic }) {
             Posłuchaj rozmowy i zagraj swoją rolę. Bez punktów — dla przyjemności.
           </p>
         </div>
-        <Link
-          href={`/slownictwo/${topic.id}`}
-          className="flex min-h-11 shrink-0 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Temat
-        </Link>
+        <NavButton href={`/slownictwo/${topic.id}`}>← Temat</NavButton>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2">

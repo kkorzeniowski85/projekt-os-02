@@ -12,21 +12,25 @@
  *
  * Zapis: jedna sesja toru czytania pod dźwiękiem bramki, z próbą „book” na
  * stronę — szczegóły w lib/books/progress.ts. Przerwana książeczka też się
- * zapisuje (jak przerwana sesja), żeby historia mówiła prawdę.
+ * zapisuje (jak przerwana sesja), żeby historia mówiła prawdę, i czeka na
+ * dokończenie od tej samej strony.
  */
 
 import { VoiceSpeedControl } from "@/components/VoiceSpeedControl";
-import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BookListen } from "@/components/books/BookListen";
 import { BookPrint } from "@/components/books/BookPrint";
+import { NavButton } from "@/components/nav";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
+import { useSessionSave, type SavedSession } from "@/components/session/useSessionSave";
 import { BigButton, Card, ParentTip, PhraseSpeaker, StepDots } from "@/components/ui";
 import { playPhoneme, playPhrase, playWord, unlockAudio } from "@/lib/audio";
 import { bookItem } from "@/lib/books/progress";
 import { bookVoice, type Book } from "@/lib/curriculum/books";
 import { SOUNDS } from "@/lib/curriculum/sounds";
-import { useProgress, type PendingAttempt } from "@/lib/progress/store";
-import { type SessionMode } from "@/lib/progress/types";
+import type { PendingAttempt } from "@/lib/progress/store";
+import type { SessionMode } from "@/lib/progress/types";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 
@@ -65,18 +69,35 @@ function ReadingText({ text, red }: { text: string; red: Set<string> }) {
   );
 }
 
+/** Osobno, bo okładka wraca po „Jeszcze raz” i ma wtedy sprawdzić od nowa. */
+function CoverResume({ book, onResume }: { book: Book; onResume: (saved: Resume<SavedSession<number>>) => void }) {
+  const saved = useResume<SavedSession<number>>(`ksiazeczka/${book.id}`);
+  return <ResumeOffer saved={saved} onResume={() => saved && onResume(saved)} unit="Strona" />;
+}
+
 export function BookReader({ book }: { book: Book }) {
-  const { commitSession } = useProgress();
   const { role } = useDeviceRole();
   const [stage, setStage] = useState<Stage>("cover");
   const [mode, setMode] = useState<SessionMode>("solo");
   const [page, setPage] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  const [alone, setAlone] = useState(0);
-  const attemptsRef = useRef<PendingAttempt[]>([]);
-  const startedTsRef = useRef(0);
+  const answersRef = useRef<[page: number, attempt: PendingAttempt][]>([]);
   const pageStartRef = useRef(0);
-  const savedRef = useRef(false);
+  // `next` — strona, od której się wraca (znana od razu, przed renderem).
+  const live = useRef({ stage, mode, next: 0 });
+  live.current.stage = stage;
+  live.current.mode = mode;
+  const { begin, resume, commit, keep, forget } = useSessionSave<number>({
+    resumeKey: `ksiazeczka/${book.id}`,
+    soundId: book.afterSoundId,
+    active: () => live.current.stage === "reading",
+    snapshot: () => ({
+      mode: live.current.mode,
+      screens: book.pages.map((_, number) => number),
+      frontier: live.current.next,
+      answers: answersRef.current,
+    }),
+  });
   // W trakcie czytania ekran nie gaśnie, a aktualizacja aplikacji czeka.
   useBusy(stage === "reading");
 
@@ -85,48 +106,49 @@ export function BookReader({ book }: { book: Book }) {
   const voice = bookVoice(book);
   const phone = role === "phone";
 
-  function start(chosen: SessionMode) {
+  function read(chosen: SessionMode, from: number, answers: [number, PendingAttempt][]) {
     // Gest użytkownika — jedyny moment, w którym iOS odblokuje audio na resztę.
     unlockAudio();
     setMode(chosen);
-    setPage(0);
+    setPage(from);
     setRevealed(false);
-    setAlone(0);
-    attemptsRef.current = [];
-    savedRef.current = false;
-    startedTsRef.current = Date.now();
+    answersRef.current = answers;
+    live.current.next = from;
     pageStartRef.current = Date.now();
     setStage("reading");
   }
 
-  const save = useCallback(() => {
-    if (savedRef.current || attemptsRef.current.length === 0) return;
-    savedRef.current = true;
-    commitSession({
-      soundId: book.afterSoundId,
-      mode,
-      device: role,
-      startedTs: startedTsRef.current,
-      endedTs: Date.now(),
-      attempts: attemptsRef.current,
-    });
-  }, [book.afterSoundId, commitSession, mode, role]);
+  function start(chosen: SessionMode) {
+    begin();
+    read(chosen, 0, []);
+  }
+
+  /** „Wróć do przerwanego”: od pierwszej nieprzeczytanej strony. */
+  function goOn(saved: Resume<SavedSession<number>>) {
+    resume(saved);
+    read(saved.data.mode, saved.data.frontier, saved.data.answers);
+  }
 
   function judge(correct: boolean | null) {
-    attemptsRef.current.push({
-      ts: Date.now(),
-      soundId: book.afterSoundId,
-      exercise: "book",
-      item: bookItem(book.id, page + 1),
-      correct,
-      responseMs: Date.now() - pageStartRef.current,
-    });
-    if (correct) setAlone((count) => count + 1);
+    answersRef.current.push([
+      page,
+      {
+        ts: Date.now(),
+        soundId: book.afterSoundId,
+        exercise: "book",
+        item: bookItem(book.id, page + 1),
+        correct,
+        responseMs: Date.now() - pageStartRef.current,
+      },
+    ]);
+    live.current.next = page + 1;
     if (page + 1 >= book.pages.length) {
-      save();
+      commit();
+      forget();
       setStage("done");
       return;
     }
+    keep();
     setPage(page + 1);
     setRevealed(false);
     pageStartRef.current = Date.now();
@@ -156,15 +178,16 @@ export function BookReader({ book }: { book: Book }) {
   if (stage === "cover") {
     screen = (
       <div className={`flex flex-col items-center text-center ${phone ? "gap-4" : "gap-6"}`}>
-        <Link href="/ksiazeczki" className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+        <NavButton href="/ksiazeczki" className="self-start">
           ← Książeczki
-        </Link>
+        </NavButton>
         <div className="text-8xl" aria-hidden>
           {book.emoji}
         </div>
         <h1 className="font-reading text-4xl font-black">{book.titleEn}</h1>
         <p className="text-lg text-hero-cyan">{book.titlePl}</p>
 
+        <CoverResume book={book} onResume={goOn} />
         <Card className="w-full max-w-2xl text-left">
           <h2 className="mb-3 text-lg font-bold">Zanim przeczytasz</h2>
           <p className="mb-2 text-sm text-paper/60">Dźwięki — powiedz każdy (stuknij, żeby sprawdzić):</p>
@@ -232,10 +255,8 @@ export function BookReader({ book }: { book: Book }) {
     screen = (
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          {/* Wyjście w trakcie zapisuje przeczytane strony — jak przerwana sesja. */}
-          <Link href="/ksiazeczki" onClick={save} className="text-sm text-paper/60 underline">
-            ← Książeczki
-          </Link>
+          {/* Wyjście w trakcie zapisuje przeczytane strony (useSessionSave). */}
+          <NavButton href="/ksiazeczki">← Przerwij</NavButton>
           <span className="text-sm text-paper/60">
             Strona {page + 1} z {book.pages.length}
           </span>
@@ -294,7 +315,7 @@ export function BookReader({ book }: { book: Book }) {
         <h1 className="text-3xl font-black">Koniec! Cała książeczka przeczytana.</h1>
         {mode === "parent" && (
           <p className="text-lg text-hero-cyan">
-            Sam: {alone} z {book.pages.length} stron
+            Sam: {answersRef.current.filter(([, attempt]) => attempt.correct).length} z {book.pages.length} stron
           </p>
         )}
 

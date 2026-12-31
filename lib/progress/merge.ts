@@ -36,6 +36,21 @@ function uniqueById<T extends { id: string }>(items: T[]): T[] {
   return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
+/**
+ * Sesja przerwana i zaraz dokończona ma jedno id, a skrzynka albo drugie
+ * urządzenie może jeszcze znać tylko jej pierwszą część — wygrywa zapis
+ * późniejszy (przy remisie pełniejszy), niezależnie od kolejności stron.
+ */
+function latestSessions(sessions: SessionRecord[]): SessionRecord[] {
+  const byId = new Map<string, SessionRecord>();
+  for (const session of sessions) {
+    const kept = byId.get(session.id);
+    const newer = !kept || session.endedTs > kept.endedTs || (session.endedTs === kept.endedTs && session.scored > kept.scored);
+    if (newer) byId.set(session.id, session);
+  }
+  return [...byId.values()];
+}
+
 /** Deterministyczny wybór imienia — scalanie musi być przemienne. */
 function nameSource(a: ProgressState, b: ProgressState): ProgressState {
   const aTs = a.childNameTs ?? 0;
@@ -50,7 +65,7 @@ export function mergeProgress(a: ProgressState, b: ProgressState): ProgressState
   const cutoff = cutoffTs({ resetTs, restoreTs });
   const nameFrom = nameSource(a, b);
 
-  const sessions: SessionRecord[] = uniqueById([...a.sessions, ...b.sessions])
+  const sessions: SessionRecord[] = latestSessions([...a.sessions, ...b.sessions])
     .filter((session) => session.endedTs >= cutoff)
     .sort((x, y) => x.endedTs - y.endedTs || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const attempts: Attempt[] = uniqueById([...a.attempts, ...b.attempts])

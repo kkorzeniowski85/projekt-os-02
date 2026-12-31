@@ -53,6 +53,7 @@ import {
   writeDraft,
   type SessionDraft,
 } from "@/lib/akademia/session/draft";
+import { clearResume, sameSitting, writeResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 
 /** Co zapisać: cała sesja do tej chwili, zawsze pod tym samym `id`. */
@@ -61,6 +62,21 @@ export type SessionSnapshot = {
   mode: SessionMode;
   startedTs: number;
   attempts: PendingAttempt[];
+};
+
+/** Przebieg do dokończenia (lib/session/resume.ts). Odpowiedzi w kolejności ekranów. */
+export type SavedFlow<S> = {
+  id: string;
+  mode: SessionMode;
+  startedTs: number;
+  screens: S[];
+  frontier: number;
+  answers: [screen: number, attempt: PendingAttempt][];
+  /** Ile pierwszych odpowiedzi należy do wcześniejszej sesji (po dłuższej przerwie). */
+  carried: number;
+  /** Ile odpowiedzi jest już w postępie. */
+  committed: number;
+  outcome: SessionOutcome | null;
 };
 
 /** Część szkicu, której przebieg nie zna (dokłada ją SessionRunner). */
@@ -78,6 +94,8 @@ export type SessionFlow<S> = {
   outcome: SessionOutcome | null;
   interrupting: boolean;
   start: (mode: SessionMode) => void;
+  /** „Wróć do przerwanego” — te same zadania, od miejsca przerwania. */
+  resume: (saved: Resume<SavedFlow<S>>) => void;
   onAnswer: (attempt: PendingAttempt) => void;
   onNext: () => void;
   goBack: () => void;
@@ -135,6 +153,8 @@ export function useSessionFlow<S>(options: {
    * pagehide, a po powrocie strony dokończenie) — magazyn robi upsert.
    */
   commit: (snapshot: SessionSnapshot, flush?: boolean) => SessionOutcome;
+  /** Pod tym kluczem przerwane ćwiczenie czeka na dokończenie. */
+  resumeKey: string;
   /** Dane do szkicu sesji; bez nich szkicu nie ma. */
   draft?: DraftMeta;
   /** Ekran do rundy bonusowej dla nieudanej próby; null/brak = bez bonusu. */
@@ -161,6 +181,10 @@ export function useSessionFlow<S>(options: {
   const bonusStartRef = useRef<number | null>(null);
   /** Ile odpowiedzi było przy ostatnim zapisie (0 = jeszcze nic). */
   const savedCountRef = useRef(0);
+  /** Ile pierwszych odpowiedzi należy do wcześniejszej sesji (dokończenie po dłuższej przerwie). */
+  const carriedRef = useRef(0);
+  const screensRef = useRef(screens);
+  screensRef.current = screens;
   const outcomeRef = useRef<SessionOutcome | null>(null);
   const discardRef = useRef(false);
   const interruptingRef = useRef(false);
@@ -182,9 +206,28 @@ export function useSessionFlow<S>(options: {
     () =>
       [...attemptsRef.current.entries()]
         .sort(([a], [b]) => a - b)
-        .map(([, attempt]) => attempt),
+        .map(([, attempt]) => attempt)
+        .slice(carriedRef.current),
     [],
   );
+
+  /** Przebieg do dokończenia — po każdej odpowiedzi, po każdym ekranie i przy wyjściu. */
+  const keep = useCallback(() => {
+    if (stageRef.current !== "running" || discardRef.current || bonusStartRef.current !== null) return;
+    const total = screensRef.current.length;
+    if (frontierRef.current >= total || (frontierRef.current === 0 && attemptsRef.current.size === 0)) return;
+    writeResume<SavedFlow<S>>(optionsRef.current.resumeKey, frontierRef.current, total, {
+      id: idRef.current,
+      mode: modeRef.current,
+      startedTs: startedRef.current,
+      screens: screensRef.current,
+      frontier: frontierRef.current,
+      answers: [...attemptsRef.current.entries()].sort(([a], [b]) => a - b),
+      carried: carriedRef.current,
+      committed: savedCountRef.current,
+      outcome: outcomeRef.current,
+    });
+  }, []);
 
   const unsaved = () => attemptsRef.current.size > savedCountRef.current;
 
@@ -212,33 +255,69 @@ export function useSessionFlow<S>(options: {
     });
   }, [collected]);
 
-  const start = useCallback((chosenMode: SessionMode) => {
+  const begin = useCallback((run: SavedFlow<S>) => {
     // Start to gest użytkownika — jedyny moment, w którym iOS pozwala
     // odblokować dźwięk na resztę sesji.
     unlockAudio();
     stopAudio();
     releaseLock();
-    idRef.current = newSessionId();
+    idRef.current = run.id;
     holdLock();
-    modeRef.current = chosenMode;
-    setMode(chosenMode);
-    setScreens(optionsRef.current.build(chosenMode));
-    attemptsRef.current = new Map();
-    frontierRef.current = 0;
+    modeRef.current = run.mode;
+    setMode(run.mode);
+    screensRef.current = run.screens;
+    setScreens(run.screens);
+    attemptsRef.current = new Map(run.answers);
+    frontierRef.current = run.frontier;
     bonusStartRef.current = null;
-    savedCountRef.current = 0;
-    outcomeRef.current = null;
+    savedCountRef.current = run.committed;
+    carriedRef.current = run.carried;
+    outcomeRef.current = run.outcome;
     discardRef.current = false;
     interruptingRef.current = false;
     watchRef.current = newStopwatch(false);
-    startedRef.current = Date.now();
+    startedRef.current = run.startedTs;
     stageRef.current = "running";
-    setFrontier(0);
-    setIndex(0);
+    setFrontier(run.frontier);
+    setIndex(run.frontier);
     setOutcome(null);
     setInterrupting(false);
     setStage("running");
   }, [holdLock, releaseLock]);
+
+  const start = useCallback((chosenMode: SessionMode) => {
+    clearResume(optionsRef.current.resumeKey);
+    begin({
+      id: newSessionId(),
+      mode: chosenMode,
+      startedTs: Date.now(),
+      screens: optionsRef.current.build(chosenMode),
+      frontier: 0,
+      answers: [],
+      carried: 0,
+      committed: 0,
+      outcome: null,
+    });
+  }, [begin]);
+
+  // Zaraz po przerwaniu to dalej ta sama sesja; po dłuższej przerwie reszta
+  // zadań idzie jako nowa (dlaczego: lib/session/resume.ts).
+  const resume = useCallback((saved: Resume<SavedFlow<S>>) => {
+    const run = saved.data;
+    begin(
+      sameSitting(saved)
+        ? run
+        : {
+            ...run,
+            id: newSessionId(),
+            startedTs: Date.now(),
+            // Wszystkie dotychczasowe odpowiedzi są już w postępie: z wyjścia
+            // albo ze szkicu, gdy tablet ubił aplikację w tle (draft.ts).
+            carried: run.answers.length,
+            committed: run.answers.length,
+          },
+    );
+  }, [begin]);
 
   const onAnswer = useCallback(
     (attempt: PendingAttempt) => {
@@ -248,8 +327,9 @@ export function useSessionFlow<S>(options: {
       if (map.has(frontierRef.current)) return;
       map.set(frontierRef.current, attempt);
       saveDraft();
+      keep();
     },
-    [saveDraft],
+    [saveDraft, keep],
   );
 
   const onNext = useCallback(() => {
@@ -260,7 +340,8 @@ export function useSessionFlow<S>(options: {
     watchRef.current = newStopwatch(interruptingRef.current);
     setFrontier(next);
     setIndex(next);
-  }, []);
+    keep();
+  }, [keep]);
 
   /**
    * Zapis sesji: tylko gdy od poprzedniego przybyło odpowiedzi; bez żadnej
@@ -280,10 +361,15 @@ export function useSessionFlow<S>(options: {
         },
         flush,
       );
-      // Nowe płynne fakty z wcześniejszego zapisu tej sesji też się należą.
+      // Nowe płynne fakty z wcześniejszego zapisu tej sesji też się należą, a
+      // dokończone po przerwie ćwiczenie to dla dziecka jedno — wynik z całości.
       const earlier = outcomeRef.current?.newlyFluent ?? [];
+      const scored = [...attemptsRef.current.values()].filter((attempt) => attempt.correct !== null);
+      const correct = scored.filter((attempt) => attempt.correct).length;
       outcomeRef.current = {
         ...result,
+        session: { ...result.session, correct, scored: scored.length },
+        accuracy: scored.length > 0 ? correct / scored.length : null,
         newlyFluent: [...new Set([...earlier, ...result.newlyFluent])],
       };
       return outcomeRef.current;
@@ -302,12 +388,14 @@ export function useSessionFlow<S>(options: {
         .filter((screen): screen is S => screen !== null && screen !== undefined);
       if (extra.length > 0) {
         commit();
+        clearResume(optionsRef.current.resumeKey);
         bonusStartRef.current = screens.length;
         setScreens((previous) => [...previous, ...extra]);
         return;
       }
     }
     commit();
+    clearResume(optionsRef.current.resumeKey);
     releaseLock();
     setOutcome(outcomeRef.current ?? emptyOutcome());
     setStage("done");
@@ -316,7 +404,9 @@ export function useSessionFlow<S>(options: {
   // Wyjście z sesji inną drogą niż okno przerwania: zapisać zrobioną pracę.
   useEffect(() => {
     const saveOnLeave = () => {
-      if (stageRef.current === "running" && !discardRef.current) commit(true);
+      if (stageRef.current !== "running" || discardRef.current) return;
+      commit(true);
+      keep();
     };
     const onPageHide = () => {
       saveOnLeave();
@@ -348,7 +438,7 @@ export function useSessionFlow<S>(options: {
       saveOnLeave();
       releaseLock();
     };
-  }, [commit, saveDraft, holdLock, releaseLock]);
+  }, [commit, keep, saveDraft, holdLock, releaseLock]);
 
   const screen = screens[index];
 
@@ -364,6 +454,7 @@ export function useSessionFlow<S>(options: {
     outcome,
     interrupting,
     start,
+    resume,
     onAnswer,
     onNext,
     // Pod oknem przerwania nic się nie przesuwa (okno i tak wyłącza treść pod
@@ -398,6 +489,7 @@ export function useSessionFlow<S>(options: {
       // Synchronicznie — inaczej porzucona sesja wróciłaby po restarcie.
       // Blokada dopiero po skasowaniu szkicu: wolna blokada = szkic do odzysku.
       clearDraft(idRef.current);
+      clearResume(optionsRef.current.resumeKey);
       releaseLock();
     },
     hasWork: () => attemptsRef.current.size > 0,

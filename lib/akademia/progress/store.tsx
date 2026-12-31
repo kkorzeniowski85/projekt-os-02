@@ -38,6 +38,7 @@ import {
   whenSessionIdle,
   type SessionDraft,
 } from "@/lib/akademia/session/draft";
+import { clearAllResumes } from "@/lib/session/resume";
 import { mergeProgress, previewImport, sessionsDiff, withRestore, type ImportResult } from "./merge";
 import { accuracyOf, commitToState } from "./rules";
 import {
@@ -498,6 +499,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     });
     stateRef.current = reset(stateRef.current);
     update(reset);
+    clearAllResumes();
     void noteMarkersFamily();
   }, [update]);
 

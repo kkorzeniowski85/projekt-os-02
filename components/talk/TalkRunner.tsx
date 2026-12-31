@@ -37,13 +37,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Celebration } from "@/components/Celebration";
 import { HeroAvatar } from "@/components/HeroAvatar";
+import { NavButton } from "@/components/nav";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
 import { Echo } from "@/components/session/Speaking";
+import { useSessionSave, type SavedSession } from "@/components/session/useSessionSave";
 import { BigButton, Card, ParentTip, StepDots } from "@/components/ui";
+import { useBackStep } from "@/lib/backNavigation";
 import { playFeedbackTone, playPhrase, playWord, stopAudio, unlockAudio } from "@/lib/audio";
 import { TALK_SESSION_ID, type TalkEntry, type TalkOption } from "@/lib/curriculum/talk";
 import { talkCast } from "@/lib/progress/talk";
 import { useProgress, type PendingAttempt } from "@/lib/progress/store";
 import type { SessionMode } from "@/lib/progress/types";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 import type { Voice } from "@/lib/voices";
@@ -53,8 +58,7 @@ import { RoleSwap, type SwapResult } from "./RoleSwap";
 /** `model` — nowe pytanie: najpierw wzorcowy dialog. `again` — runda „Jeszcze raz”. */
 type Step = { entry: TalkEntry; again: boolean; model: boolean };
 type Stage = "start" | "running" | "done" | "swap" | "swapDone";
-/** Ślad odpowiedzi — żeby „Poprzednie pytanie” mogło ją cofnąć. */
-type Answered = { hints: number; counted: boolean; addedAgain: boolean };
+type Answer = [step: number, attempt: PendingAttempt];
 
 const MAX_HINT = 3;
 
@@ -63,9 +67,20 @@ const MAX_HINT = 3;
  * samą stroną (/rozmowa), więc link „do /rozmowa” nic by nie zrobił
  * (błąd z 2026-11-22: „Inne rozmowy”, „Wróć” i „Przerwij” nie działały).
  */
-export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; title: string; onExit: () => void }) {
+export function TalkRunner({
+  id,
+  entries,
+  title,
+  onExit,
+}: {
+  /** Która to rozmowa — pod tym kluczem czeka przerwana. */
+  id: string;
+  entries: TalkEntry[];
+  title: string;
+  onExit: () => void;
+}) {
   const { role } = useDeviceRole();
-  const { state, commitSession } = useProgress();
+  const { state } = useProgress();
   // Obsada i lista „nowych” pytań liczone raz — zapis w trakcie niczego nie podmienia.
   const [cast] = useState(() => talkCast(state));
   const [steps, setSteps] = useState<Step[]>(() => {
@@ -74,84 +89,105 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
     );
     return entries.map((entry) => ({ entry, again: false, model: !seen.has(entry.key) }));
   });
-  // Lustro `steps` czytane od razu po dopisaniu rundy „Jeszcze raz” (stan Reacta
-  // zmieni się dopiero przy następnym rysowaniu).
-  const stepsRef = useRef(steps);
   const [stage, setStage] = useState<Stage>("start");
   const [mode, setMode] = useState<SessionMode>("parent");
   const [index, setIndex] = useState(0);
-  const attemptsRef = useRef<PendingAttempt[]>([]);
-  const startedRef = useRef(0);
-  const [result, setResult] = useState({ own: 0, helped: 0 });
+  const answersRef = useRef<Answer[]>([]);
+  const swapAnswersRef = useRef<Answer[]>([]);
+  // Lustra stanu czytane od razu po odpowiedzi (stan Reacta zmieni się dopiero
+  // przy następnym rysowaniu). `next` — pytanie, od którego się wraca.
+  const live = useRef({ stage, mode, steps, next: 0 });
+  live.current.stage = stage;
+  live.current.mode = mode;
   const [swapResult, setSwapResult] = useState<SwapResult>({ own: 0, helped: 0 });
-  const historyRef = useRef<Answered[]>([]);
   // Skąd wjeżdża karta: następne pytanie z prawej, poprzednie z lewej.
   const [direction, setDirection] = useState<"next" | "back">("next");
   // Gwiazdka (sam) albo kciuk (z pomocą) po odpowiedzi; `id` uruchamia animację od nowa.
   const [burst, setBurst] = useState<{ id: number; own: boolean } | null>(null);
+  const resumeKey = `rozmowa/${id}`;
+  const interrupted = useResume<SavedSession<Step>>(resumeKey);
 
   useBusy(stage === "running" || stage === "swap");
 
   // Pytania do zamiany ról: każde raz; bez tych, na które bohater nie odpowie
   // sensownie (imię — on nie nazywa się Sam).
-  const swapEntries = useMemo(() => entries.filter((entry) => entry.question.swap !== false), [entries]);
+  const swapEntries = useMemo(
+    () => steps.filter((step) => !step.again && step.entry.question.swap !== false).map((step) => step.entry),
+    [steps],
+  );
 
-  /** Zapisuje to, co się zebrało (rozmowę, potem osobno zamianę ról) — można wołać wiele razy. */
-  const save = useCallback(() => {
-    if (attemptsRef.current.length === 0) return;
-    const attempts = attemptsRef.current;
-    attemptsRef.current = [];
-    historyRef.current = [];
-    commitSession({
-      soundId: TALK_SESSION_ID,
-      track: "vocab",
-      mode,
-      device: role,
-      startedTs: startedRef.current,
-      endedTs: Date.now(),
-      attempts,
-    });
-    startedRef.current = Date.now();
-  }, [commitSession, mode, role]);
-
-  // Wyjście w trakcie (inna strona) zapisuje to, co padło — jak przerwana sesja.
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  useEffect(() => () => saveRef.current(), []);
+  // Rozmowa i zamiana ról to dwie osobne sesje; dokończyć można rozmowę.
+  const talk = useSessionSave<Step>({
+    resumeKey,
+    soundId: TALK_SESSION_ID,
+    track: "vocab",
+    active: () => live.current.stage === "running",
+    snapshot: () => ({
+      mode: live.current.mode,
+      screens: live.current.steps,
+      frontier: live.current.next,
+      answers: answersRef.current,
+    }),
+  });
+  const swap = useSessionSave<TalkEntry>({
+    soundId: TALK_SESSION_ID,
+    track: "vocab",
+    active: () => live.current.stage === "swap",
+    snapshot: () => ({ mode: live.current.mode, screens: swapEntries, frontier: 0, answers: swapAnswersRef.current }),
+  });
 
   function start(chosen: SessionMode) {
     unlockAudio();
+    talk.begin();
     setMode(chosen);
-    startedRef.current = Date.now();
+    setStage("running");
+  }
+
+  /** „Wróć do przerwanego”: te same pytania, od miejsca przerwania. */
+  function goOn(saved: Resume<SavedSession<Step>>) {
+    unlockAudio();
+    talk.resume(saved);
+    const { screens, frontier, answers } = saved.data;
+    answersRef.current = answers;
+    live.current.steps = screens;
+    live.current.next = frontier;
+    setSteps(screens);
+    setMode(saved.data.mode);
+    setIndex(frontier);
     setStage("running");
   }
 
   /** Ocena pada od razu po stuknięciu — przejście dalej osobno (`advance`), po wzorze odpowiedzi. */
   function record(hints: number, ms: number) {
-    const step = stepsRef.current[index];
-    attemptsRef.current.push({
-      ts: Date.now(),
-      soundId: TALK_SESSION_ID,
-      exercise: "talk",
-      item: step.entry.key,
-      correct: hints === 0,
-      responseMs: ms,
-    });
-    if (!step.again) setResult((r) => (hints === 0 ? { ...r, own: r.own + 1 } : { ...r, helped: r.helped + 1 }));
+    const step = steps[index];
+    answersRef.current.push([
+      index,
+      {
+        ts: Date.now(),
+        soundId: TALK_SESSION_ID,
+        exercise: "talk",
+        item: step.entry.key,
+        correct: hints === 0,
+        responseMs: ms,
+      },
+    ]);
     // Z pomocą → jeszcze raz na końcu rozmowy (tylko raz, już bez wzorcowego dialogu).
-    const addedAgain = hints > 0 && !step.again;
-    if (addedAgain) {
-      stepsRef.current = [...stepsRef.current, { entry: step.entry, again: true, model: false }];
-      setSteps(stepsRef.current);
-    }
-    historyRef.current.push({ hints, counted: !step.again, addedAgain });
+    if (hints > 0 && !step.again) changeSteps([...steps, { entry: step.entry, again: true, model: false }]);
+    live.current.next = index + 1;
+    talk.keep();
     setBurst((previous) => ({ id: (previous?.id ?? 0) + 1, own: hints === 0 }));
   }
 
+  function changeSteps(changed: Step[]) {
+    live.current.steps = changed;
+    setSteps(changed);
+  }
+
   function advance() {
-    if (index + 1 >= stepsRef.current.length) {
+    if (index + 1 >= live.current.steps.length) {
       stopAudio();
-      save();
+      talk.commit();
+      talk.forget();
       setStage("done");
     } else {
       setDirection("next");
@@ -161,28 +197,25 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
 
   /** Cofnięcie o jedno pytanie: jego ocena znika, dziecko odpowiada jeszcze raz. */
   function back() {
-    if (index === 0) return;
     stopAudio();
-    const last = historyRef.current.pop();
-    attemptsRef.current.pop();
-    if (last?.counted) {
-      setResult((r) => (last.hints === 0 ? { ...r, own: r.own - 1 } : { ...r, helped: r.helped - 1 }));
-    }
+    const [answered, attempt] = answersRef.current.pop()!;
     // Dopisana runda „Jeszcze raz” tego pytania jest zawsze ostatnia (cofamy po kolei).
-    if (last?.addedAgain) {
-      stepsRef.current = stepsRef.current.slice(0, -1);
-      setSteps(stepsRef.current);
-    }
+    if (!attempt.correct && !steps[answered].again) changeSteps(steps.slice(0, -1));
+    live.current.next = answered;
+    talk.keep();
     setBurst(null);
     setDirection("back");
-    setIndex(index - 1);
+    setIndex(answered);
   }
 
+  // Wyjście w trakcie zapisuje samo zniknięcie ekranu (useSessionSave).
   function quit() {
     stopAudio();
-    save();
     onExit();
   }
+
+  // Rozmowa nie ma własnego adresu: „wstecz” tabletu wraca do listy rozmów.
+  useBackStep(quit);
 
   const heroSmall = <HeroAvatar hero={cast.hero} size={role === "phone" ? 64 : 80} />;
 
@@ -190,13 +223,9 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
     const fresh = steps.filter((step) => step.model).length;
     return (
       <div className="flex flex-col items-center gap-5 text-center">
-        <button
-          type="button"
-          onClick={onExit}
-          className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm"
-        >
+        <NavButton onClick={onExit} className="self-start">
           ← Wróć
-        </button>
+        </NavButton>
         <HeroAvatar hero={cast.hero} size={role === "phone" ? 120 : 160} />
         <p className="text-lg font-bold text-hero-cyan">{cast.hero.codename}</p>
         <h1 className="text-3xl font-black">
@@ -207,6 +236,7 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
           „Podpowiedź”.
           {fresh > 0 && ` Nowe pytania najpierw usłyszysz w rozmowie z ${PARTNER_NAME}em.`}
         </p>
+        <ResumeOffer saved={interrupted} onResume={() => interrupted && goOn(interrupted)} unit="Pytanie" />
         <div className="w-full max-w-xl">
           <ParentTip>
             <p>
@@ -231,6 +261,8 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
 
   if (stage === "done" || stage === "swapDone") {
     const afterSwap = stage === "swapDone";
+    const first = answersRef.current.filter(([step]) => !steps[step].again);
+    const own = first.filter(([, attempt]) => attempt.correct).length;
     return (
       <div className="flex flex-col items-center gap-5 text-center">
         <Celebration />
@@ -241,8 +273,8 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
         <Card className="flex flex-col gap-1">
           <p className="text-lg">
             {afterSwap ? "Zapytane samodzielnie" : "Sam"}:{" "}
-            <strong className="text-hero-lime">{afterSwap ? swapResult.own : result.own}</strong> · z pomocą:{" "}
-            <strong className="text-hero-gold">{afterSwap ? swapResult.helped : result.helped}</strong>
+            <strong className="text-hero-lime">{afterSwap ? swapResult.own : own}</strong> · z pomocą:{" "}
+            <strong className="text-hero-gold">{afterSwap ? swapResult.helped : first.length - own}</strong>
           </p>
           {!afterSwap && <p className="text-sm text-paper/60">Pytania z pomocą wrócą w kolejnych dniach.</p>}
         </Card>
@@ -252,7 +284,7 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
               tone="yes"
               onClick={() => {
                 unlockAudio();
-                startedRef.current = Date.now();
+                swap.begin();
                 setStage("swap");
               }}
               full
@@ -285,10 +317,10 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
         helperVoice={cast.answerer}
         hero={heroSmall}
         heroName={cast.hero.codename}
-        onAttempt={(attempt) => attemptsRef.current.push(attempt)}
-        onDone={(swap) => {
-          setSwapResult(swap);
-          save();
+        onAttempt={(attempt) => swapAnswersRef.current.push([swapAnswersRef.current.length, attempt])}
+        onDone={(asked) => {
+          setSwapResult(asked);
+          swap.commit();
           setStage("swapDone");
         }}
         onQuit={quit}
@@ -300,13 +332,7 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={quit}
-          className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Przerwij
-        </button>
+        <NavButton onClick={quit}>← Przerwij</NavButton>
         <div className="relative flex items-center gap-2">
           {burst && (
             <span
@@ -332,7 +358,8 @@ export function TalkRunner({ entries, title, onExit }: { entries: TalkEntry[]; t
         enter={direction}
         onAnswered={record}
         onNext={advance}
-        onBack={index > 0 ? back : undefined}
+        // Odpowiedzi już zapisanych (powrót po przerwie) nie cofamy — trafiły do postępu.
+        onBack={answersRef.current.length > talk.committed ? back : undefined}
       />
     </div>
   );
@@ -678,13 +705,9 @@ function QuestionCard({
       )}
 
       {onBack && phase !== "after" && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm font-bold"
-        >
-          ↩ Poprzednie pytanie
-        </button>
+        <NavButton onClick={onBack} className="self-start">
+          ‹ Poprzednie pytanie
+        </NavButton>
       )}
     </Card>
   );

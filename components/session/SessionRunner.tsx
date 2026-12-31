@@ -10,10 +10,12 @@
  * to nowy wpis w danych, a nie nowy kod.
  */
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Celebration } from "@/components/Celebration";
+import { NavButton, StepButtons } from "@/components/nav";
 import { InterruptDialog } from "@/components/session/InterruptDialog";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
+import { useSessionSave, type SavedSession } from "@/components/session/useSessionSave";
 import { splitIndex, WordTiles } from "@/components/session/WordTiles";
 import { HeroAvatar } from "@/components/HeroAvatar";
 import { bonusOrder, spreadSame } from "@/lib/session/spread";
@@ -42,8 +44,9 @@ import {
 import { getSentences, type LessonSentence } from "@/lib/curriculum/sentences";
 import type { Sound } from "@/lib/curriculum/sounds";
 import { getHero, HEROES_BY_ID } from "@/lib/heroes";
-import { useProgress, type PendingAttempt, type SessionOutcome } from "@/lib/progress/store";
+import type { PendingAttempt, SessionOutcome } from "@/lib/progress/store";
 import type { DeviceRole, SessionMode } from "@/lib/progress/types";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 
@@ -201,7 +204,6 @@ function buildScreens(lesson: Lesson, role: DeviceRole): Screen[] {
 
 export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson }) {
   const { role } = useDeviceRole();
-  const { commitSession } = useProgress();
   const hero = getHero(lesson.heroId);
 
   const [stage, setStage] = useState<"intro" | "running" | "done">("intro");
@@ -225,11 +227,25 @@ export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson 
    */
   const attemptsByIndexRef = useRef(new Map<number, PendingAttempt>());
   const frontierRef = useRef(0);
-  const startedTsRef = useRef(0);
   /** Indeks pierwszego ekranu rundy bonusowej; null = bonus jeszcze nie ruszyl. */
   const bonusStartRef = useRef<number | null>(null);
-  /** Wynik zapisany przy wejściu w bonus — ekran nagrody pokazuje właśnie jego. */
-  const outcomeRef = useRef<SessionOutcome | null>(null);
+  /** „Wyjdź bez zapisu” — wyjście z ekranu nic już nie zapisuje. */
+  const porzuconaRef = useRef(false);
+
+  // Wyjście w połowie zapisuje zrobioną część i zostawia przebieg do dokończenia.
+  const live = useRef({ stage, mode, screens });
+  live.current = { stage, mode, screens };
+  const { begin, resume, commit, keep, forget, committed } = useSessionSave<Screen>({
+    resumeKey: `sesja/${sound.id}`,
+    soundId: sound.id,
+    active: () => live.current.stage === "running" && bonusStartRef.current === null && !porzuconaRef.current,
+    snapshot: () => ({
+      mode: live.current.mode,
+      screens: live.current.screens,
+      frontier: frontierRef.current,
+      answers: [...attemptsByIndexRef.current.entries()].sort(([a], [b]) => a - b),
+    }),
+  });
 
   useEffect(() => primeSpeech(), []);
   // Od startu do ekranu nagrody aktualizacja aplikacji nie przeładuje strony.
@@ -245,50 +261,48 @@ export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson 
       attemptsByIndexRef.current = new Map();
       frontierRef.current = 0;
       bonusStartRef.current = null;
-      outcomeRef.current = null;
-      startedTsRef.current = Date.now();
+      porzuconaRef.current = false;
+      begin();
       setFrontier(0);
       setIndex(0);
       setOutcome(null);
       setStage("running");
     },
-    [lesson, role],
+    [lesson, role, begin],
   );
 
-  const zebraneProby = useCallback(
-    () =>
-      [...attemptsByIndexRef.current.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([, attempt]) => attempt),
-    [],
-  );
-
-  const zapisz = useCallback(
-    () =>
-      commitSession({
-        soundId: sound.id,
-        mode,
-        device: role,
-        startedTs: startedTsRef.current,
-        endedTs: Date.now(),
-        attempts: zebraneProby(),
-      }),
-    [commitSession, mode, role, sound.id, zebraneProby],
-  );
+  /** „Wróć do przerwanego”: te same zadania, od miejsca przerwania. */
+  const wznow = (saved: Resume<SavedSession<Screen>>) => {
+    unlockAudio();
+    resume(saved);
+    setMode(saved.data.mode);
+    setScreens(saved.data.screens);
+    attemptsByIndexRef.current = new Map(saved.data.answers);
+    frontierRef.current = saved.data.frontier;
+    bonusStartRef.current = null;
+    porzuconaRef.current = false;
+    setFrontier(saved.data.frontier);
+    setIndex(saved.data.frontier);
+    setOutcome(null);
+    setStage("running");
+  };
 
   const finish = useCallback(() => {
-    // Po rundzie bonusowej sesja jest już zapisana — drugi zapis zdublowałby ją.
-    setOutcome(outcomeRef.current ?? zapisz());
+    // Po rundzie bonusowej sesja jest już zapisana — `commit` odda ten sam wynik.
+    setOutcome(commit());
+    forget();
     setStage("done");
-  }, [zapisz]);
+  }, [commit, forget]);
 
   /** Ocena ekranu — wołane przy pierwszym wyborze; kolejne wpisy się nie liczą. */
   const onAnswer = useCallback((attempt: PendingAttempt) => {
     // Runda bonusowa nie zapisuje prób — patrz komentarz przy jej starcie.
     if (bonusStartRef.current !== null && frontierRef.current >= bonusStartRef.current) return;
     const map = attemptsByIndexRef.current;
-    if (!map.has(frontierRef.current)) map.set(frontierRef.current, attempt);
-  }, []);
+    if (map.has(frontierRef.current)) return;
+    map.set(frontierRef.current, attempt);
+    keep();
+  }, [keep]);
 
   /** Ekran ukończony (dobra odpowiedź albo naprawiony błąd) — idziemy dalej. */
   const onNext = useCallback(() => {
@@ -296,7 +310,8 @@ export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson 
     frontierRef.current = nastepny;
     setFrontier(nastepny);
     setIndex(nastepny);
-  }, []);
+    keep();
+  }, [keep]);
 
   // Ostatni ekran przerobiony → runda bonusowa albo koniec.
   //
@@ -321,20 +336,21 @@ export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson 
         // Wynik zapadł przy pierwszym podejściu, więc zapisujemy go TERAZ:
         // wyjście w trakcie bonusu (albo zamknięcie aplikacji) nie może
         // zgubić ukończonej sesji.
-        outcomeRef.current = zapisz();
+        commit();
+        forget();
         bonusStartRef.current = screens.length;
         setScreens((previous) => [...previous, ...doBonusu]);
         return; // frontier zostaje — sesja biegnie dalej po dodanych ekranach
       }
     }
     finish();
-  }, [stage, frontier, screens, finish, zapisz]);
+  }, [stage, frontier, screens, finish, commit, forget]);
 
   const screen = screens[index];
   const powtorka = index < frontier;
 
   if (stage === "intro") {
-    return <IntroScreen sound={sound} lesson={lesson} heroId={lesson.heroId} onStart={start} role={role} />;
+    return <IntroScreen sound={sound} lesson={lesson} heroId={lesson.heroId} onStart={start} onResume={wznow} role={role} />;
   }
 
   if (stage === "done" && outcome) {
@@ -360,34 +376,25 @@ export function SessionRunner({ sound, lesson }: { sound: Sound; lesson: Lesson 
             ).length
           }
           zapisane={bonusStartRef.current !== null}
-          onZapisz={zapisz}
+          zapisanaCzesc={committed > 0}
+          onPorzuc={() => {
+            porzuconaRef.current = true;
+            forget();
+          }}
           onWroc={() => setPytanieOWyjscie(false)}
         />
       )}
 
       <div className="flex flex-col gap-4">
         <header className="flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => setPytanieOWyjscie(true)}
-            className="text-sm text-paper/60 underline"
-          >
-            ← Przerwij
-          </button>
+          <NavButton onClick={() => setPytanieOWyjscie(true)}>← Przerwij</NavButton>
           <StepDots total={screens.length} current={index} />
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Cofanie po ukończonych ekranach — powtórka, nie druga próba. */}
-            {index > 0 && (
-              <button
-                type="button"
-                onClick={() => setIndex((previous) => Math.max(0, previous - 1))}
-                aria-label="Poprzedni ekran"
-                title="Wróć do poprzedniego ekranu"
-                className="flex min-h-9 min-w-9 items-center justify-center rounded-full bg-white/10 text-lg"
-              >
-                ↩
-              </button>
-            )}
+            <StepButtons
+              onBack={index > 0 ? () => setIndex((previous) => Math.max(0, previous - 1)) : undefined}
+              onForward={powtorka ? () => setIndex((previous) => Math.min(frontier, previous + 1)) : undefined}
+            />
             <span className="font-reading rounded-full bg-white/10 px-3 py-1 text-sm font-bold">
               {sound.grapheme}
             </span>
@@ -509,16 +516,19 @@ function IntroScreen({
   lesson,
   heroId,
   onStart,
+  onResume,
   role,
 }: {
   sound: Sound;
   lesson: Lesson;
   heroId: string;
   onStart: (mode: SessionMode) => void;
+  onResume: (saved: Resume<SavedSession<Screen>>) => void;
   role: DeviceRole;
 }) {
   const hero = getHero(heroId);
   const phone = role === "phone";
+  const przerwane = useResume<SavedSession<Screen>>(`sesja/${sound.id}`);
   const [chantMozliwy, setChantMozliwy] = useState(false);
   const [chantGra, setChantGra] = useState(false);
   // „← Wróć" prowadzi tam, skąd dziecko przyszło: mapa dźwięków (/dzwieki)
@@ -550,9 +560,9 @@ function IntroScreen({
 
   return (
     <div className={`flex flex-col items-center text-center ${phone ? "gap-4" : "gap-6"}`}>
-      <Link href={powrot} className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+      <NavButton href={powrot} className="self-start">
         ← Wróć
-      </Link>
+      </NavButton>
 
       <div className="flex flex-col items-center gap-2">
         <HeroAvatar hero={hero} emblem={sound.grapheme} size={role === "phone" ? 120 : 170} />
@@ -588,6 +598,7 @@ function IntroScreen({
 
       {/* Na telefonie przyciski startu muszą być nad zgięciem — wskazówka dla
           rodzica ląduje pod nimi, bo to dorosły ją czyta, nie dziecko. */}
+      <ResumeOffer saved={przerwane} onResume={() => przerwane && onResume(przerwane)} />
       {!phone && parentTip}
 
       <div className="flex w-full max-w-xl flex-col gap-3 sm:flex-row">

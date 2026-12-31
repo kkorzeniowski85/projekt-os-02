@@ -8,21 +8,23 @@
  * zapis są wspólne.
  */
 
-import Link from "next/link";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Celebration } from "@/components/Celebration";
 import { HeroAvatar } from "@/components/HeroAvatar";
+import { NavButton, StepButtons } from "@/components/nav";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
 import { BigButton, Card, ParentTip, STATUS_LABEL, StepDots } from "@/components/akademia/ui";
 import { playStarDing, playVictoryFanfare, stopVictoryFanfare } from "@/lib/akademia/audio";
 import { HEROES_BY_MODULE } from "@/lib/akademia/heroes";
 import { useProgress, type SessionOutcome } from "@/lib/akademia/progress/store";
 import { unitKeyOf, type ModuleId, type SessionKind, type SessionMode } from "@/lib/akademia/progress/types";
 import type { Exercise } from "@/lib/akademia/session/exercise";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 import { ExerciseScreen } from "./ExerciseScreen";
 import { InterruptDialog } from "./InterruptDialog";
 import { ReviewScreen } from "./ReviewScreen";
-import { useSessionFlow } from "./useSessionFlow";
+import { useSessionFlow, type SavedFlow } from "./useSessionFlow";
 
 export type SessionRunnerProps = {
   module: ModuleId;
@@ -47,12 +49,18 @@ export type SessionRunnerProps = {
   introExtra?: ReactNode;
 };
 
+/** Klucz przerwanego ćwiczenia (lib/session/resume.ts) — jeden na jednostkę. */
+export function resumeKeyOf({ module, unitId }: Pick<SessionRunnerProps, "module" | "unitId">): string {
+  return `akademia/${module}/${unitId}`;
+}
+
 export function SessionRunner(props: SessionRunnerProps) {
   const { role } = useDeviceRole();
   const { commitSession, state } = useProgress();
   const hero = HEROES_BY_MODULE[props.module];
 
   const flow = useSessionFlow<Exercise>({
+    resumeKey: resumeKeyOf(props),
     build: props.build,
     commit: (snapshot, flush) =>
       commitSession(
@@ -79,7 +87,7 @@ export function SessionRunner(props: SessionRunnerProps) {
   });
 
   if (flow.stage === "intro") {
-    return <IntroScreen {...props} onStart={flow.start} phone={role === "phone"} />;
+    return <IntroScreen {...props} onStart={flow.start} onResume={flow.resume} phone={role === "phone"} />;
   }
 
   if (flow.stage === "done" && flow.outcome) {
@@ -117,22 +125,13 @@ export function SessionRunner(props: SessionRunnerProps) {
           data-own-enter: Enter na przyciskach paska działa jak klik, nie „Dalej". */}
       <div className="flex flex-col gap-4" inert={flow.interrupting}>
         <header className="flex items-center justify-between gap-3" data-own-enter>
-          <button type="button" onClick={flow.openInterrupt} className="text-sm text-paper/60 underline">
-            ← Przerwij
-          </button>
+          <NavButton onClick={flow.openInterrupt}>← Przerwij</NavButton>
           <StepDots total={flow.screens.length} current={flow.index} />
-          <div className="flex items-center gap-2">
-            {flow.index > 0 && (
-              <button
-                type="button"
-                onClick={flow.goBack}
-                aria-label="Poprzedni ekran"
-                title="Wróć do poprzedniego ekranu"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/10 text-lg"
-              >
-                ↩
-              </button>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
+            <StepButtons
+              onBack={flow.index > 0 ? flow.goBack : undefined}
+              onForward={flow.isReview ? flow.goForward : undefined}
+            />
             <span className="hidden rounded-full bg-white/10 px-3 py-1 text-sm font-bold sm:inline">
               {props.emoji && <span aria-hidden>{props.emoji} </span>}
               {props.title}
@@ -190,8 +189,8 @@ export function SessionRunner(props: SessionRunnerProps) {
               Tryb: {flow.mode === "parent" ? "z rodzicem" : "samodzielny"}
             </p>
             <p>
-              Liczy się pierwsza odpowiedź. Strzałka ↩ cofa do powtórki — bez ponownego
-              punktowania.
+              Liczy się pierwsza odpowiedź. „Cofnij” pokazuje poprzednie zadanie jako powtórkę —
+              bez ponownego punktowania.
             </p>
           </Card>
         </aside>
@@ -210,10 +209,17 @@ function IntroScreen({
   exitHref,
   allowSolo = true,
   introExtra,
+  unitId,
   onStart,
+  onResume,
   phone,
-}: SessionRunnerProps & { onStart: (mode: SessionMode) => void; phone: boolean }) {
+}: SessionRunnerProps & {
+  onStart: (mode: SessionMode) => void;
+  onResume: (saved: Resume<SavedFlow<Exercise>>) => void;
+  phone: boolean;
+}) {
   const hero = HEROES_BY_MODULE[module];
+  const interrupted = useResume<SavedFlow<Exercise>>(resumeKeyOf({ module, unitId }));
   const tip = parentIntroPl ? (
     <div className="w-full max-w-xl">
       <ParentTip>
@@ -224,9 +230,9 @@ function IntroScreen({
 
   return (
     <div className={`flex flex-col items-center text-center ${phone ? "gap-4" : "gap-6"}`}>
-      <Link href={exitHref} className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+      <NavButton href={exitHref} className="self-start">
         ← Wróć
-      </Link>
+      </NavButton>
       <div className="flex flex-col items-center gap-2">
         <HeroAvatar hero={hero} size={phone ? 110 : 150} />
         <p className="text-lg font-bold text-hero-cyan">{hero.codename}</p>
@@ -239,6 +245,7 @@ function IntroScreen({
       <h1 className="text-3xl font-black">{title}</h1>
       {goalPl && <p className="max-w-md text-lg text-hero-gold">{goalPl}</p>}
       {introExtra}
+      <ResumeOffer saved={interrupted} onResume={() => interrupted && onResume(interrupted)} />
       {!phone && tip}
       <div className="flex w-full max-w-xl flex-col gap-3 sm:flex-row">
         <BigButton onClick={() => onStart("parent")} full>

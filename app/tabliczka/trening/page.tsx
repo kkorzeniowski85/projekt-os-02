@@ -1,19 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { SessionRunner } from "@/components/akademia/session/SessionRunner";
+import { useEffect, useState } from "react";
+import { resumeKeyOf, SessionRunner } from "@/components/akademia/session/SessionRunner";
 import { BigButton, Card } from "@/components/akademia/ui";
 import { LEARNING_ORDER, parseFact } from "@/lib/akademia/curriculum/tables";
 import { countingLessonDone, heldNewTable } from "@/lib/akademia/mission";
 import { useProgress } from "@/lib/akademia/progress/store";
 import { buildTrainingSession } from "@/lib/akademia/tables/sessions";
 import { focusTable, tablesSummary } from "@/lib/akademia/tables/practice";
+import { resumeKeys } from "@/lib/session/resume";
 import { useDeviceRole } from "@/lib/useDeviceRole";
 
 export default function TrainingPage() {
   const { state, ready } = useProgress();
   const { role } = useDeviceRole();
   const [table, setTable] = useState<number | null>(null);
+
+  // Przerwany trening jednej tabliczki (×3): od razu pokazujemy właśnie ją,
+  // inaczej „Wróć do przerwanego” czekałoby pod przyciskiem, którego nikt nie stuknie.
+  useEffect(() => {
+    const [last] = resumeKeys(resumeKeyOf({ module: "tables", unitId: "practice" }));
+    const interrupted = Number(last?.split("practice-")[1]);
+    if (interrupted) setTable(interrupted);
+  }, []);
 
   // Następna tabliczka „Planu dnia" bez lekcji „Liczymy co N": ekran treningu
   // proponuje lekcję przed treningiem i po nim (także przed „Jeszcze raz",

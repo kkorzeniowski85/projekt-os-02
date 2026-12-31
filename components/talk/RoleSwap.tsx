@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { NavButton } from "@/components/nav";
 import { BigButton, Card, StepDots } from "@/components/ui";
 import { playFeedbackTone, playPhrase, stopAudio } from "@/lib/audio";
 import { TALK_SESSION_ID, type TalkEntry } from "@/lib/curriculum/talk";
@@ -74,13 +75,7 @@ export function RoleSwap({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onQuit}
-          className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Przerwij
-        </button>
+        <NavButton onClick={onQuit}>← Przerwij</NavButton>
         <StepDots total={entries.length} current={index} />
       </div>
       <SwapCard

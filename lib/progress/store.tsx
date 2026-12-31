@@ -25,6 +25,7 @@ import {
   sessionDiff,
   type ImportPreview,
 } from "./merge";
+import { clearAllResumes } from "@/lib/session/resume";
 import { applySessionResult, RULES } from "./rules";
 import {
   cutoffTs,
@@ -44,6 +45,12 @@ import {
 export type PendingAttempt = Omit<Attempt, "id" | "mode" | "track">;
 
 export type SessionCommit = {
+  /**
+   * Stałe id sesji: kolejny zapis z tym samym id UZUPEŁNIA sesję, zamiast
+   * dodawać drugą (przerwana i zaraz dokończona — lib/session/resume.ts).
+   * Bez id każdy zapis to nowa sesja.
+   */
+  id?: string;
   /** Id dźwięku (tor 1) albo id tematu (tor 2) — patrz Attempt.soundId. */
   soundId: string;
   /** Brak = tor czytania, dla zgodności z wywołaniami sprzed toru 2. */
@@ -66,7 +73,8 @@ type ProgressContextValue = {
   /** Dopóki false, dane z localStorage jeszcze się nie wczytały. */
   ready: boolean;
   state: ProgressState;
-  commitSession: (commit: SessionCommit) => SessionOutcome;
+  /** `flush` — zapis od razu, nie przy następnym renderze (strona może zaraz zniknąć). */
+  commitSession: (commit: SessionCommit, options?: { flush?: boolean }) => SessionOutcome;
   /**
    * Scala postęp z pliku (unia sesji, z pominięciem sesji sprzed wyczyszczenia
    * postępu). `restore` = rodzic zgodził się przywrócić sesje sprzed
@@ -98,7 +106,7 @@ type ProgressContextValue = {
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
 
-function newId(): string {
+export function newId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
   }
@@ -167,11 +175,22 @@ function withCommit(
   attempts: Attempt[],
 ): ProgressState {
   const cutoff = cutoffTs(previous);
+  // Ta sama sesja zapisana drugi raz (dokończona po przerwie): podmieniamy ją,
+  // a oceny dźwięków i tematów liczymy od nowa ze wszystkich sesji, jak przy
+  // scalaniu. Postacie zostają — raz zdobyta nie znika.
+  const others = previous.sessions.filter((saved) => saved.id !== session.id);
+  const known = new Set(previous.attempts.map((attempt) => attempt.id));
+  let base = previous;
+  if (others.length < previous.sessions.length) {
+    const { sounds, topics } = emptyProgress();
+    base = { ...previous, sounds, topics, sessions: [] };
+    for (const saved of [...others].sort((x, y) => x.endedTs - y.endedTs)) base = applySessionResult(base, saved);
+  }
   const earliest = Math.min(session.startedTs, ...attempts.map((attempt) => attempt.ts));
   // Za granicę ORAZ za ostatnią zapisaną sesję: kolejne sesje z okna rozjazdu
   // zegarów trafiłyby inaczej w to samo miejsce, a scalanie układa sesje po
   // końcu — ostatni wynik dźwięku byłby wtedy wynikiem wcześniejszej sesji.
-  const floor = Math.max(cutoff, ...previous.sessions.map((saved) => saved.endedTs));
+  const floor = Math.max(cutoff, ...others.map((saved) => saved.endedTs));
   const shift = cutoff > 0 && earliest <= cutoff ? floor + 1 - earliest : 0;
   const saved = shift
     ? {
@@ -180,12 +199,13 @@ function withCommit(
         endedTs: session.endedTs + shift,
       }
     : session;
-  const withSession = applySessionResult(previous, saved);
+  const withSession = applySessionResult(base, saved);
+  const fresh = attempts.filter((attempt) => !known.has(attempt.id));
   return {
     ...withSession,
     attempts: [
       ...previous.attempts,
-      ...(shift ? attempts.map((attempt) => ({ ...attempt, ts: attempt.ts + shift })) : attempts),
+      ...(shift ? fresh.map((attempt) => ({ ...attempt, ts: attempt.ts + shift })) : fresh),
     ].slice(-RULES.attemptLogLimit),
   };
 }
@@ -367,10 +387,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [state, ready, runSync]);
 
   const commitSession = useCallback(
-    (commit: SessionCommit): SessionOutcome => {
-      const attempts: Attempt[] = commit.attempts.map((attempt) => ({
+    (commit: SessionCommit, options?: { flush?: boolean }): SessionOutcome => {
+      const attempts: Attempt[] = commit.attempts.map((attempt, n) => ({
         ...attempt,
-        id: newId(),
+        id: commit.id ? `${commit.id}-${n}` : newId(),
         mode: commit.mode,
         track: commit.track,
       }));
@@ -382,7 +402,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         (attempt) => attempt.correct !== null && attempt.exercise !== "book",
       );
       const session: SessionRecord = {
-        id: newId(),
+        id: commit.id ?? newId(),
         soundId: commit.soundId,
         track: commit.track,
         mode: commit.mode,
@@ -401,6 +421,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const after = withCommit(before, session, attempts);
       // Kolejny zapis w tym samym takcie (przed renderem) liczy już od tego stanu.
       stateRef.current = after;
+      if (options?.flush) save(after);
       update((previous) => withCommit(previous, session, attempts));
 
       return {
@@ -486,6 +507,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         newestRecordTs(previous) + 1,
       ),
     }));
+    clearAllResumes();
     void noteMarkersFamily();
   }, [update]);
 

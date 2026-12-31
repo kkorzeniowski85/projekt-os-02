@@ -476,9 +476,13 @@ function opisWyjatku(blad: unknown): string {
  * wysłać jeszcze raz.
  */
 function mamyWiecej(merged: ProgressState, zdalny: ProgressState): boolean {
-  const znane = new Set(zdalny.sessions.map((s) => s.id));
+  // Id to za mało: sesja przerwana i dokończona ma to samo id, a więcej zadań.
+  const znane = new Map(zdalny.sessions.map((s) => [s.id, s]));
   return (
-    merged.sessions.some((s) => !znane.has(s.id)) ||
+    merged.sessions.some((s) => {
+      const tam = znane.get(s.id);
+      return !tam || tam.endedTs !== s.endedTs || tam.scored !== s.scored;
+    }) ||
     merged.childName !== zdalny.childName ||
     // Imię porównujemy razem ze znacznikiem: sam tekst mógłby się zgadzać,
     // a znacznik nie, i wtedy inne urządzenie przy remisie wybrałoby inaczej.

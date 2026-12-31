@@ -104,7 +104,9 @@ export function bookReads(state: ProgressState): BookRead[] {
       pages: attempts.length,
       alone: judged.filter((attempt) => attempt.correct === true).length,
       judged: judged.length,
-      finished: book ? attempts.length >= book.pages.length : true,
+      // Strony idą po kolei, więc ostatnia = cała książeczka — także gdy jej
+      // początek jest w innej sesji (dokończona po przerwie).
+      finished: book ? attempts.some((attempt) => attempt.item === bookItem(book.id, book.pages.length)) : true,
     });
   }
   return reads.sort((a, b) => b.ts - a.ts);

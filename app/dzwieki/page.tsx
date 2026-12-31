@@ -13,6 +13,7 @@
  */
 
 import Link from "next/link";
+import { NavButton } from "@/components/nav";
 import { HeroAvatar } from "@/components/HeroAvatar";
 import { Card } from "@/components/ui";
 import { hasLesson } from "@/lib/curriculum/lessons";
@@ -53,9 +54,7 @@ export default function SoundsPage() {
             {ready ? `Opanowane dźwięki: ${masteredCount} z ${SOUNDS.length}` : "Wczytywanie…"}
           </p>
         </div>
-        <Link href="/" className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm">
-          ← Baza
-        </Link>
+        <NavButton href="/">← Baza</NavButton>
       </header>
 
       <section className="flex flex-col gap-3" aria-labelledby="mapa-dzwiekow">

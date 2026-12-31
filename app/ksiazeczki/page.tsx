@@ -12,6 +12,7 @@
  */
 
 import Link from "next/link";
+import { NavButton } from "@/components/nav";
 import { Card } from "@/components/ui";
 import { bookReads, bookUnlocked } from "@/lib/books/progress";
 import { BOOKS, type Book } from "@/lib/curriculum/books";
@@ -87,12 +88,7 @@ export default function BooksPage() {
             Przeczytaj sam. Najpierw czytasz, potem sprawdzasz nagraniem.
           </p>
         </div>
-        <Link
-          href="/"
-          className="flex min-h-11 shrink-0 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Baza
-        </Link>
+        <NavButton href="/">← Baza</NavButton>
       </header>
 
       {BOOKS.length === 0 && (

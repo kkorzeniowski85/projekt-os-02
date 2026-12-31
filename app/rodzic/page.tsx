@@ -9,8 +9,8 @@
  * Claude z obu działów.
  */
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { NavButton } from "@/components/nav";
 import { ParentGate } from "@/components/ParentGate";
 import { AkademiaPanel } from "@/components/rodzic/AkademiaPanel";
 import { LearningLogPanel } from "@/components/rodzic/LearningLogPanel";
@@ -89,9 +89,7 @@ function ParentPanel() {
               🧪 Wypróbuj bez liczenia
             </a>
           )}
-          <Link href="/" className="flex min-h-11 items-center rounded-full bg-white/10 px-4 text-sm">
-            ← Do aplikacji
-          </Link>
+          <NavButton href="/">← Do aplikacji</NavButton>
         </div>
       </header>
 

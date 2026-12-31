@@ -6,6 +6,7 @@
  */
 
 import Link from "next/link";
+import { NavButton } from "@/components/nav";
 import type { ReactNode } from "react";
 
 /**
@@ -140,9 +141,7 @@ export function PageHeader({ title, subtitle, back = "/" }: { title: string; sub
         <h1 className="text-3xl font-black sm:text-4xl">{title}</h1>
         {subtitle && <p className="text-sm text-paper/60">{subtitle}</p>}
       </div>
-      <Link href={back} className="flex min-h-11 shrink-0 items-center rounded-full bg-white/10 px-5 text-sm">
-        ← {back === "/" ? "Baza" : "Wróć"}
-      </Link>
+      <NavButton href={back}>← {back === "/" ? "Baza" : "Wróć"}</NavButton>
     </header>
   );
 }

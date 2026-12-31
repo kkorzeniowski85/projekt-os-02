@@ -69,7 +69,7 @@ export function InterruptDialog({
         ) : (
           <>
             <p className="mb-1 text-paper/80">
-              Zrobione: <strong>{zrobione}</strong> z {wszystkich} zadań.
+              Zrobione: <strong>{zrobione}</strong> z {wszystkich} zadań. Możesz tu potem wrócić i dokończyć.
             </p>
             <p className="mb-5 text-sm text-paper/60">
               {zaMaloDoOceny
@@ -104,7 +104,7 @@ export function InterruptDialog({
         {!zapisane && !nicNieZrobione && (
           <p className="mt-4 text-xs text-paper/50">
             {zapisanaCzesc
-              ? "Część odpowiedzi jest już zapisana (aplikacja była na chwilę zamknięta) — „Wyjdź bez zapisu” pominie tylko te nowsze."
+              ? "Część odpowiedzi jest już zapisana — „Wyjdź bez zapisu” pominie tylko te nowsze, a ćwiczenie zacznie się potem od nowa."
               : "„Wyjdź bez zapisu” nie zostawia śladu — to samo ćwiczenie można zacząć od nowa, od pierwszego zadania."}
           </p>
         )}

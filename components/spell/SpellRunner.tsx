@@ -13,84 +13,109 @@
  * Wielkość liter i spacje nie mają znaczenia.
  */
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Celebration } from "@/components/Celebration";
+import { NavButton } from "@/components/nav";
+import { ResumeOffer } from "@/components/session/ResumeOffer";
+import { useSessionSave, type SavedSession } from "@/components/session/useSessionSave";
 import { BigButton, Card, ParentTip, StepDots } from "@/components/ui";
 import { playFeedbackTone, playWord, stopAudio, unlockAudio } from "@/lib/audio";
 import { SPELL_SESSION_ID, editDistance, spellHint, type SpellWord } from "@/lib/progress/spell";
-import { useProgress, type PendingAttempt } from "@/lib/progress/store";
+import type { PendingAttempt } from "@/lib/progress/store";
+import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
-import { useDeviceRole } from "@/lib/useDeviceRole";
 
 type Step = { word: SpellWord; again: boolean };
+const RESUME_KEY = "dyktando";
+
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const MAX_LETTERS = 12;
 
 /** `onAgain` — nowe dyktando na tej samej stronie (strona losuje słowa od nowa). */
 export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: () => void }) {
-  const { role } = useDeviceRole();
-  const { commitSession } = useProgress();
   const [stage, setStage] = useState<"start" | "running" | "done">("start");
   const [steps, setSteps] = useState<Step[]>(() => words.map((word) => ({ word, again: false })));
   const [index, setIndex] = useState(0);
-  const [score, setScore] = useState({ own: 0, helped: 0 });
-  const attemptsRef = useRef<PendingAttempt[]>([]);
-  const startedRef = useRef(0);
-  const savedRef = useRef(false);
+  const interrupted = useResume<SavedSession<Step>>(RESUME_KEY);
+  const answersRef = useRef<[step: number, attempt: PendingAttempt][]>([]);
+  // Lustra stanu czytane od razu po odpowiedzi (stan Reacta zmieni się przy renderze).
+  const live = useRef({ stage, steps, next: 0 });
+  live.current.stage = stage;
+
+  const { begin, resume, commit, keep, forget } = useSessionSave<Step>({
+    resumeKey: RESUME_KEY,
+    soundId: SPELL_SESSION_ID,
+    track: "vocab",
+    active: () => live.current.stage === "running",
+    snapshot: () => ({
+      mode: "solo",
+      screens: live.current.steps,
+      frontier: live.current.next,
+      answers: answersRef.current,
+    }),
+  });
 
   useBusy(stage === "running");
 
-  const save = useCallback(() => {
-    if (savedRef.current || attemptsRef.current.length === 0) return;
-    savedRef.current = true;
-    commitSession({
-      soundId: SPELL_SESSION_ID,
-      track: "vocab",
-      mode: "solo",
-      device: role,
-      startedTs: startedRef.current,
-      endedTs: Date.now(),
-      attempts: attemptsRef.current,
-    });
-  }, [commitSession, role]);
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  useEffect(() => () => saveRef.current(), []);
+  function start() {
+    unlockAudio();
+    begin();
+    setStage("running");
+  }
+
+  /** „Wróć do przerwanego”: te same słowa, od miejsca przerwania. */
+  function goOn(saved: Resume<SavedSession<Step>>) {
+    unlockAudio();
+    resume(saved);
+    const { screens, frontier, answers } = saved.data;
+    answersRef.current = answers;
+    live.current.steps = screens;
+    live.current.next = frontier;
+    setSteps(screens);
+    setIndex(frontier);
+    setStage("running");
+  }
 
   function resolved(ok: boolean, ms: number, typed: string) {
     const step = steps[index];
-    attemptsRef.current.push({
-      ts: Date.now(),
-      soundId: SPELL_SESSION_ID,
-      exercise: "spell",
-      item: step.word.word,
-      correct: ok,
-      responseMs: ms,
-      // Co napisał — rodzic widzi to w dzienniku (np. „fish (napisał: fsh)”).
-      answer: typed,
-    });
-    if (!step.again) setScore((s) => (ok ? { ...s, own: s.own + 1 } : { ...s, helped: s.helped + 1 }));
-    if (!ok && !step.again) setSteps((list) => [...list, { word: step.word, again: true }]);
+    answersRef.current.push([
+      index,
+      {
+        ts: Date.now(),
+        soundId: SPELL_SESSION_ID,
+        exercise: "spell",
+        item: step.word.word,
+        correct: ok,
+        responseMs: ms,
+        // Co napisał — rodzic widzi to w dzienniku (np. „fish (napisał: fsh)”).
+        answer: typed,
+      },
+    ]);
+    if (!ok && !step.again) {
+      live.current.steps = [...steps, { word: step.word, again: true }];
+      setSteps(live.current.steps);
+    }
+    live.current.next = index + 1;
+    keep();
   }
 
   function next() {
-    const total = steps.length;
-    if (index + 1 >= total) {
-      stopAudio();
-      save();
-      setStage("done");
-    } else {
+    if (index + 1 < steps.length) {
       setIndex(index + 1);
+      return;
     }
+    stopAudio();
+    commit();
+    forget();
+    setStage("done");
   }
 
   if (stage === "start") {
     return (
       <div className="flex flex-col items-center gap-5 text-center">
-        <Link href="/" className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+        <NavButton href="/" className="self-start">
           ← Baza
-        </Link>
+        </NavButton>
         <div className="text-7xl" aria-hidden>
           ✍️
         </div>
@@ -98,6 +123,7 @@ export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: (
         <p className="max-w-md text-paper/80">
           Posłuchaj słowa i ułóż je z literek. {words.length} słów z dźwięków, które już znasz.
         </p>
+        <ResumeOffer saved={interrupted} onResume={() => interrupted && goOn(interrupted)} unit="Słowo" />
         <div className="w-full max-w-xl">
           <ParentTip>
             <p>
@@ -107,28 +133,22 @@ export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: (
             </p>
           </ParentTip>
         </div>
-        <BigButton
-          onClick={() => {
-            unlockAudio();
-            startedRef.current = Date.now();
-            setStage("running");
-          }}
-        >
-          Zaczynamy!
-        </BigButton>
+        <BigButton onClick={start}>Zaczynamy!</BigButton>
       </div>
     );
   }
 
   if (stage === "done") {
+    const first = answersRef.current.filter(([step]) => !steps[step].again);
+    const own = first.filter(([, attempt]) => attempt.correct).length;
     return (
       <div className="flex flex-col items-center gap-5 text-center">
         <Celebration />
         <h1 className="text-3xl font-black">Dyktando napisane! 🎉</h1>
         <Card>
           <p className="text-lg">
-            Samo: <strong className="text-hero-lime">{score.own}</strong> · z pomocą:{" "}
-            <strong className="text-hero-gold">{score.helped}</strong>
+            Samo: <strong className="text-hero-lime">{own}</strong> · z pomocą:{" "}
+            <strong className="text-hero-gold">{first.length - own}</strong>
           </p>
           <p className="text-sm text-paper/60">Słowa z pomocą wrócą w kolejnych dniach.</p>
         </Card>
@@ -148,16 +168,10 @@ export function SpellRunner({ words, onAgain }: { words: SpellWord[]; onAgain: (
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <Link
-          href="/"
-          onClick={() => {
-            stopAudio();
-            save();
-          }}
-          className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
+        {/* Zapisuje samo wyjście z ekranu (useSessionSave). */}
+        <NavButton href="/" onClick={stopAudio}>
           ← Przerwij
-        </Link>
+        </NavButton>
         <StepDots total={steps.length} current={index} />
       </div>
       <WordCardScreen key={`${index}-${step.word.word}`} step={step} onResolved={resolved} onNext={next} />

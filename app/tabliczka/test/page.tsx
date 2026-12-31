@@ -12,10 +12,11 @@
  * WYGLĄDA naprawdę, żeby w czerwcu nie było niespodzianek.
  */
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NavButton } from "@/components/nav";
 import { AnswerBox, NumberPad } from "@/components/akademia/NumberPad";
 import { BigButton, Card, ParentTip, Speaker } from "@/components/akademia/ui";
+import { useBackStep } from "@/lib/backNavigation";
 import { playFact, stopVictoryFanfare, unlockAudio } from "@/lib/akademia/audio";
 import { buildMtcForm, factKey, MTC, type Question } from "@/lib/akademia/curriculum/tables";
 import { useProgress, type PendingAttempt, type SessionOutcome } from "@/lib/akademia/progress/store";
@@ -148,9 +149,9 @@ function Intro({
 }) {
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
-      <Link href="/tabliczka/" className="flex min-h-11 items-center self-start rounded-full bg-white/10 px-5 text-sm">
+      <NavButton href="/tabliczka/" className="self-start">
         ← Wróć
-      </Link>
+      </NavButton>
       <p className="text-6xl">📝</p>
       <h1 className="text-3xl font-black">Próbny test MTC</h1>
       <p className="max-w-lg text-lg text-paper/85">
@@ -213,6 +214,9 @@ function QuestionRun({
   onDoneRef.current = onDone;
 
   const question = questions[index];
+
+  // „Wstecz” tabletu najpierw pyta — przerwany test przepada w całości.
+  useBackStep(confirmExit ? null : () => setConfirmExit(true));
 
   const submit = useCallback(
     (timedOut: boolean) => {
@@ -295,9 +299,7 @@ function QuestionRun({
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-6 text-center">
       <header className="flex w-full items-center justify-between">
-        <button type="button" onClick={() => setConfirmExit(true)} className="text-sm text-paper/60 underline">
-          ← Przerwij
-        </button>
+        <NavButton onClick={() => setConfirmExit(true)}>← Przerwij</NavButton>
         <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-bold tabular-nums">
           {label} {index + 1} {scored ? `of ${questions.length}` : `/ ${questions.length}`}
         </span>

@@ -12,8 +12,8 @@
  * pełną melodię dokłada rodzic; wskazówka przy każdej mówi, skąd ją wziąć.
  */
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { NavButton } from "@/components/nav";
 import { Card } from "@/components/ui";
 import { clipExists, playRhyme, rhymeClipPath, unlockAudio } from "@/lib/audio";
 import { RHYMES } from "@/lib/curriculum/rhymes";
@@ -44,12 +44,7 @@ export default function RhymesPage() {
             Zna je każde brytyjskie dziecko — poznaj je pierwszy.
           </p>
         </div>
-        <Link
-          href="/"
-          className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Baza
-        </Link>
+        <NavButton href="/">← Baza</NavButton>
       </header>
 
       <Card className="text-sm text-paper/70">

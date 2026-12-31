@@ -15,6 +15,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { NavButton } from "@/components/nav";
 import { ClockFace } from "@/components/akademia/ClockFace";
 import { MinutesToHour } from "@/components/akademia/MinutesToHour";
 import { Card, ParentTip } from "@/components/akademia/ui";
@@ -356,12 +357,9 @@ export default function ClockGuidePage() {
       {/* W poziomie tytuł, zakładki i powrót w jednym rzędzie — wysokość jest dla zegara. */}
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
         <h1 className="text-3xl font-black sm:text-4xl landscape:text-2xl xl:landscape:text-3xl">Zegar po angielsku</h1>
-        <Link
-          href="/"
-          className="flex min-h-11 shrink-0 items-center rounded-full bg-white/10 px-5 text-sm landscape:order-last"
-        >
+        <NavButton href="/" className="landscape:order-last">
           ← Baza
-        </Link>
+        </NavButton>
         <div className="flex w-full flex-wrap gap-2 landscape:w-auto">
           <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
             {TABS.map((item) => (

@@ -10,6 +10,7 @@
  */
 
 import Link from "next/link";
+import { NavButton } from "@/components/nav";
 import { BigButton, Card, ParentTip } from "@/components/ui";
 import { TOPICS, topicSize } from "@/lib/curriculum/vocab";
 import { recommendNextTopic } from "@/lib/progress/rules";
@@ -49,12 +50,7 @@ export default function VocabHomePage() {
               : "Wczytywanie…"}
           </p>
         </div>
-        <Link
-          href="/"
-          className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm"
-        >
-          ← Baza
-        </Link>
+        <NavButton href="/">← Baza</NavButton>
       </header>
 
       <Card className="border-hero-gold/40 bg-hero-gold/10">

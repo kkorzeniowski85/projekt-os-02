@@ -7,8 +7,8 @@
  * dziecku ekrany pod palcem.
  */
 
-import Link from "next/link";
 import { useState } from "react";
+import { NavButton } from "@/components/nav";
 import { VocabRunner } from "@/components/session/VocabRunner";
 import { Card } from "@/components/ui";
 import { buildReviewTopic } from "@/lib/progress/review";
@@ -34,9 +34,7 @@ export default function ReviewPage() {
           <h1 className="text-3xl font-black">
             <span aria-hidden>🔁</span> Powtórka
           </h1>
-          <Link href="/" className="flex min-h-11 items-center rounded-full bg-white/10 px-5 text-sm">
-            ← Baza
-          </Link>
+          <NavButton href="/">← Baza</NavButton>
         </header>
         <Card>
           <p className="text-lg">Na dziś nic do powtórki — świetnie! 🎉</p>

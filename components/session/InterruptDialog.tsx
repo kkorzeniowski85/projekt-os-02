@@ -3,8 +3,8 @@
 /**
  * Pytanie przy przerwaniu ćwiczenia w połowie. Wspólne dla obu torów.
  *
- * Sesja zapisuje się normalnie dopiero na końcu, jednym kompletem — bez tego
- * okna przerwanie po ośmiu z dziesięciu zadań kasowało całą pracę bez słowa.
+ * Samo wyjście z ekranu zapisuje zrobione zadania i zostawia ćwiczenie do
+ * dokończenia (useSessionSave) — „Zapisz i wyjdź” to po prostu wyjście.
  * Trzy wyjścia zamiast dwóch, bo „← Przerwij" bywa kliknięte przypadkowo przez
  * dziecko: powrót do ćwiczenia musi być równie łatwy jak wyjście.
  *
@@ -24,7 +24,8 @@ export function InterruptDialog({
   wszystkich,
   ocenianych,
   zapisane = false,
-  onZapisz,
+  zapisanaCzesc = false,
+  onPorzuc,
   onWroc,
 }: {
   zrobione: number;
@@ -32,7 +33,9 @@ export function InterruptDialog({
   ocenianych: number;
   /** Sesja już zapisana (runda bonusowa) — wyjście niczego nie traci. */
   zapisane?: boolean;
-  onZapisz: () => void;
+  /** Część zadań już zapisana (powrót do przerwanego, aplikacja była w tle). */
+  zapisanaCzesc?: boolean;
+  onPorzuc: () => void;
   onWroc: () => void;
 }) {
   const zaMaloDoOceny = ocenianych < RULES.minScoredForStatus;
@@ -54,7 +57,7 @@ export function InterruptDialog({
         ) : (
           <>
             <p className="mb-1 text-paper/80">
-              Zrobione: <strong>{zrobione}</strong> z {wszystkich} zadań.
+              Zrobione: <strong>{zrobione}</strong> z {wszystkich} zadań. Możesz tu potem wrócić i dokończyć.
             </p>
             <p className="mb-5 text-sm text-paper/60">
               {zaMaloDoOceny
@@ -71,10 +74,10 @@ export function InterruptDialog({
             </BigButton>
           ) : (
             <>
-              <BigButton href="/" onClick={onZapisz} full>
+              <BigButton href="/" full>
                 Zapisz i wyjdź
               </BigButton>
-              <BigButton href="/" tone="quiet" full>
+              <BigButton href="/" onClick={onPorzuc} tone="quiet" full>
                 Wyjdź bez zapisu
               </BigButton>
             </>
@@ -86,8 +89,9 @@ export function InterruptDialog({
 
         {!zapisane && (
           <p className="mt-4 text-xs text-paper/50">
-            „Wyjdź bez zapisu” nie zostawia śladu — to samo ćwiczenie można zacząć od nowa,
-            od pierwszego zadania.
+            {zapisanaCzesc
+              ? "Część zadań jest już zapisana — „Wyjdź bez zapisu” pominie tylko te nowsze, a ćwiczenie zacznie się potem od nowa."
+              : "„Wyjdź bez zapisu” nie zostawia śladu — to samo ćwiczenie można zacząć od nowa, od pierwszego zadania."}
           </p>
         )}
       </Card>
