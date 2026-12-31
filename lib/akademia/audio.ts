@@ -685,15 +685,16 @@ export function stopVictoryFanfare(): void {
 }
 
 /**
- * Muzyka na koniec sesji — te same trzy nagrania co w Dźwiękach, inne na jedną,
- * dwie i trzy gwiazdki (lib/victoryMusic.ts → victoryClip). Stuknięcie „dalej”
+ * Muzyka na koniec sesji — te same nagrania co w Dźwiękach, inne na jedną, dwie
+ * i trzy gwiazdki oraz na sesję bezbłędną (`level` = victoryLevel z
+ * lib/victoryMusic.ts). Stuknięcie „dalej”
  * ją ucisza. Gdy nagranie nie zagra: hymn syntezowany na trzy gwiazdki, a na
  * jedną i dwie krótka fanfara poniżej (~4 s, melodia w całości oryginalna).
  */
-export async function playVictoryFanfare(stars = 2): Promise<void> {
+export async function playVictoryFanfare(level = 2): Promise<void> {
   stopVictoryFanfare();
   const turn = victoryTurn;
-  const clip = victoryClip(stars);
+  const clip = victoryClip(level);
   const exists = await clipExists(clip);
   if (turn !== victoryTurn) return;
   if (exists) {
@@ -718,7 +719,7 @@ export async function playVictoryFanfare(stars = 2): Promise<void> {
     }
     if (turn !== victoryTurn) return;
   }
-  if (stars >= 3) {
+  if (level >= 3) {
     stopVictory = scheduleHeroAnthem(context, context.destination);
     return;
   }

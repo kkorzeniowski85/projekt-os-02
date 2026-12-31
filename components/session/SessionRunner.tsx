@@ -49,6 +49,7 @@ import type { DeviceRole, SessionMode } from "@/lib/progress/types";
 import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
+import { victoryLevel } from "@/lib/victoryMusic";
 
 /** Słowo ekranu — do pilnowania, żeby to samo słowo nie stało dwa razy z rzędu. */
 function screenWord(screen: Screen): string | null {
@@ -1087,6 +1088,7 @@ function RewardScreen({
   const accuracy = outcome.accuracy;
   // Zawsze co najmniej jedna gwiazdka — brief: bez kar za błędy.
   const stars = accuracy === null ? 2 : accuracy >= 0.9 ? 3 : accuracy >= 0.7 ? 2 : 1;
+  const music = victoryLevel(stars, accuracy);
 
   // Sekwencja zwycięstwa: gwiazdki wpadają jedna po drugiej z coraz wyższym
   // dzwoneczkiem, po ostatniej gra fanfara. Czasy zsynchronizowane z animacją
@@ -1099,7 +1101,7 @@ function RewardScreen({
       timers.push(setTimeout(() => playStarDing(i), STAR_START + i * STAR_STEP));
     }
     timers.push(
-      setTimeout(() => void playVictoryFanfare(stars), STAR_START + stars * STAR_STEP + 150),
+      setTimeout(() => void playVictoryFanfare(music), STAR_START + stars * STAR_STEP + 150),
     );
     // Wyjście z ekranu nagrody ucisza muzykę — hymn nie ma grać nad kolejną
     // sesją ani nad ekranem głównym.
@@ -1107,7 +1109,7 @@ function RewardScreen({
       timers.forEach(clearTimeout);
       stopVictoryFanfare();
     };
-  }, [stars]);
+  }, [stars, music]);
 
   return (
     <div className="flex flex-col items-center gap-6 text-center">

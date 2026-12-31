@@ -21,6 +21,7 @@ import { unitKeyOf, type ModuleId, type SessionKind, type SessionMode } from "@/
 import type { Exercise } from "@/lib/akademia/session/exercise";
 import { useResume, type Resume } from "@/lib/session/resume";
 import { useDeviceRole } from "@/lib/useDeviceRole";
+import { victoryLevel } from "@/lib/victoryMusic";
 import { ExerciseScreen } from "./ExerciseScreen";
 import { InterruptDialog } from "./InterruptDialog";
 import { ReviewScreen } from "./ReviewScreen";
@@ -282,6 +283,7 @@ function RewardScreen({
   const accuracy = outcome.accuracy;
   // Zawsze co najmniej jedna gwiazdka — bez kar za błędy (brief).
   const stars = accuracy === null ? 2 : accuracy >= 0.9 ? 3 : accuracy >= 0.7 ? 2 : 1;
+  const music = victoryLevel(stars, accuracy);
   const mastered = status === "mastered";
 
   const STAR_START = 400;
@@ -291,12 +293,12 @@ function RewardScreen({
     for (let i = 0; i < stars; i++) {
       timers.push(setTimeout(() => playStarDing(i), STAR_START + i * STAR_STEP));
     }
-    timers.push(setTimeout(() => void playVictoryFanfare(stars), STAR_START + stars * STAR_STEP + 150));
+    timers.push(setTimeout(() => void playVictoryFanfare(music), STAR_START + stars * STAR_STEP + 150));
     return () => {
       timers.forEach(clearTimeout);
       stopVictoryFanfare();
     };
-  }, [stars]);
+  }, [stars, music]);
 
   const extra = useMemo(() => rewardExtra?.(outcome), [rewardExtra, outcome]);
 

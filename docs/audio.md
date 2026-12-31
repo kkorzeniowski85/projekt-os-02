@@ -165,10 +165,11 @@ do aplikacji — nawet prywatnej.
 ## Muzyka zwycięstwa
 
 Na koniec sesji gra `public/audio/victory/one-star.mp3`, `two-stars.mp3` albo
-`three-stars.mp3` — zależnie od gwiazdek (3 od 90% dobrze, 2 od 70%). Utwory
+`three-stars.mp3` — zależnie od gwiazdek (3 od 90% dobrze, 2 od 70%). Po sesji
+całkiem bezbłędnej grają na zmianę `flawless-1.mp3` i `flawless-2.mp3`. Utwory
 wygenerował rodzic w ElevenLabs Music (2026-12-31, opisy bez nazw filmów
 i kompozytorów). Przygotowanie: ucięta cisza na końcach, głośność −20 / −19 /
-−18 LUFS (lektor ma ok. −20,6), MP3 160 kb/s bez metadanych. Podmiana: plik
+−18 LUFS, bezbłędnie −17 (lektor ma ok. −20,6), MP3 160 kb/s bez metadanych. Podmiana: plik
 o tej samej nazwie. Gdy nagranie nie zagra, gra synteza (`lib/victoryMusic.ts`).
 
 ## Śmieszny dźwięk przy błędzie

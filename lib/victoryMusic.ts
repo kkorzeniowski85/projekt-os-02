@@ -1,14 +1,31 @@
 /**
- * Muzyka na koniec sesji — inna na jedną, dwie i trzy gwiazdki (prośba rodzica
- * 2026-12-31). Nagrania rodzic wygenerował w ElevenLabs Music; skąd są i jak
+ * Muzyka na koniec sesji — inna na jedną, dwie i trzy gwiazdki oraz osobna, z
+ * największym rozmachem, na sesję CAŁKIEM bezbłędną (prośba rodzica 2026-12-31:
+ * trzy gwiazdki są już od 90%, więc wyjątkowy utwór szybko by spowszedniał).
+ * Nagrania rodzic wygenerował w ElevenLabs Music; skąd są i jak
  * przygotowane: docs/audio.md, „Muzyka zwycięstwa”. Wspólne dla Dźwięków
  * i Akademii (playVictoryFanfare w obu modułach audio).
  */
-const VICTORY_CLIPS = ["one-star", "two-stars", "three-stars"];
+const STAR_CLIPS = ["one-star", "two-stars", "three-stars"];
+/** Na sesję bezbłędną — grają na zmianę. Nowy utwór: dołóż plik i nazwę. */
+const FLAWLESS_CLIPS = ["flawless-1", "flawless-2"];
+let flawlessTurn = Math.floor(Math.random() * FLAWLESS_CLIPS.length);
 
-export function victoryClip(stars: number): string {
-  const index = Math.min(Math.max(Math.round(stars), 1), VICTORY_CLIPS.length) - 1;
-  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/audio/victory/${VICTORY_CLIPS[index]}.mp3`;
+/** Poziom muzyki „bezbłędnie” — o jeden wyżej niż trzy gwiazdki. */
+export const FLAWLESS = 4;
+
+/** Poziom muzyki dla wyniku sesji: liczba gwiazdek albo FLAWLESS. */
+export function victoryLevel(stars: number, accuracy: number | null): number {
+  return accuracy === 1 ? FLAWLESS : stars;
+}
+
+/** Nagranie do zagrania teraz; przy FLAWLESS każde wywołanie daje następny utwór. */
+export function victoryClip(level: number): string {
+  const name =
+    level >= FLAWLESS
+      ? FLAWLESS_CLIPS[flawlessTurn++ % FLAWLESS_CLIPS.length]
+      : STAR_CLIPS[Math.max(Math.round(level), 1) - 1];
+  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/audio/victory/${name}.mp3`;
 }
 
 /**

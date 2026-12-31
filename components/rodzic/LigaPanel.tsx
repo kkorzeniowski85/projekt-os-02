@@ -61,6 +61,7 @@ import {
 } from "@/lib/progress/types";
 import { DEVICE_LABEL } from "@/lib/learningLog";
 import { useSettings, writeSettings } from "@/lib/settings";
+import { FLAWLESS } from "@/lib/victoryMusic";
 import { VoiceSpeedControl } from "@/components/VoiceSpeedControl";
 import { ReviewPlanCard, SlippingCard, WeekReportCard } from "./WeekReviewCards";
 import { plural, soundsWord } from "./plural";
@@ -521,7 +522,7 @@ export function LigaPanel() {
         <h2 className="mb-1 text-lg font-bold">Muzyka zwycięstwa</h2>
         <p className="mb-3 text-sm text-paper/70">
           Gra na koniec sesji, po gwiazdkach, inna na każdy wynik: ⭐ zawsze, ⭐⭐ od 7 na 10 dobrze,
-          ⭐⭐⭐ od 9 na 10. Tu można ich posłuchać.
+          ⭐⭐⭐ od 9 na 10, a 🏆 tylko po sesji całkiem bezbłędnej (dwa utwory na zmianę). Tu można ich posłuchać.
         </p>
         <div className="flex flex-wrap gap-2">
           {[1, 2, 3].map((stars) => (
@@ -535,6 +536,13 @@ export function LigaPanel() {
               ▶ {"⭐".repeat(stars)}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => void playVictoryFanfare(FLAWLESS)}
+            className="min-h-11 rounded-full bg-hero-gold px-5 text-sm font-bold text-night"
+          >
+            ▶ 🏆 Bezbłędnie
+          </button>
           <button
             type="button"
             onClick={() => stopVictoryFanfare()}

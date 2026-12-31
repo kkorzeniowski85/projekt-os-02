@@ -91,6 +91,7 @@ import { readSettings } from "@/lib/settings";
 import { useResume, type Resume } from "@/lib/session/resume";
 import { useBusy } from "@/lib/sessionBusy";
 import { useDeviceRole } from "@/lib/useDeviceRole";
+import { victoryLevel } from "@/lib/victoryMusic";
 
 /** Słowo/zwrot ekranu — to samo nie stoi dwa razy z rzędu (lib/session/spread.ts). */
 function screenItem(screen: Screen): string | null {
@@ -1442,6 +1443,7 @@ function RewardScreen({
   const accuracy = outcome.accuracy;
   // Zawsze co najmniej jedna gwiazdka — brief: bez kar za błędy.
   const stars = accuracy === null ? 2 : accuracy >= 0.9 ? 3 : accuracy >= 0.7 ? 2 : 1;
+  const music = victoryLevel(stars, accuracy);
   const odznaka = status === "mastered";
 
   const STAR_START = 400;
@@ -1452,13 +1454,13 @@ function RewardScreen({
       timers.push(setTimeout(() => playStarDing(i), STAR_START + i * STAR_STEP));
     }
     timers.push(
-      setTimeout(() => void playVictoryFanfare(stars), STAR_START + stars * STAR_STEP + 150),
+      setTimeout(() => void playVictoryFanfare(music), STAR_START + stars * STAR_STEP + 150),
     );
     return () => {
       timers.forEach(clearTimeout);
       stopVictoryFanfare();
     };
-  }, [stars]);
+  }, [stars, music]);
 
   return (
     <div className="flex flex-col items-center gap-6 text-center">
