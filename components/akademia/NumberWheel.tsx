@@ -4,6 +4,8 @@
  * Pionowe kółko z liczbami (jak licznik / wybór godziny w telefonie): kręci się
  * palcem, liczba na środku jest wybrana, a wynik obok zmienia się od razu,
  * już w trakcie kręcenia. Obok strzałki ▲▼ i obsługa klawiatury.
+ * Ramkę wokół środkowej liczby rysuje ekran, który kółka używa — tu bywa ona
+ * częścią większej całości (godzina „3 : 49” w MinutesToHour).
  *
  * Technika: zwykłe przewijanie z przyciąganiem (scroll-snap) — na tablecie
  * działa płynnie, z bezwładnością, bez własnej fizyki.
@@ -101,17 +103,11 @@ export function NumberWheel({
     "flex h-12 w-full items-center justify-center rounded-2xl bg-white/10 text-2xl font-black transition active:translate-y-0.5 disabled:opacity-30";
 
   return (
-    <div className="flex w-32 flex-col items-center gap-2">
+    <div className="flex w-24 flex-col items-center gap-2 sm:w-28">
       <button type="button" onClick={() => step(-1)} disabled={index === 0} className={arrow} aria-label="O jeden mniej">
         ▲
       </button>
       <div className="relative w-full" style={{ height: ITEM * VISIBLE }}>
-        {/* Pasek wyboru na środku. */}
-        <div
-          className="pointer-events-none absolute inset-x-0 rounded-2xl border-2 border-hero-gold/70 bg-hero-gold/10"
-          style={{ top: PAD, height: ITEM }}
-          aria-hidden
-        />
         <div
           ref={scroller}
           onScroll={onScroll}
@@ -150,7 +146,7 @@ export function NumberWheel({
                 }}
                 className={`flex w-full snap-center items-center justify-center font-black tabular-nums transition-[font-size,opacity] duration-150 ${
                   distance === 0
-                    ? "text-5xl text-hero-gold"
+                    ? "text-5xl text-hero-gold sm:text-6xl"
                     : distance === 1
                       ? "text-3xl text-paper/70"
                       : "text-2xl text-paper/35"
