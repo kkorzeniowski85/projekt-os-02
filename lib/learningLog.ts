@@ -292,7 +292,7 @@ export function pageLabel(path: string): string {
     case "matematyka":
       if (second === "zegar") return "🕐 Zegar";
       if (second === "zeszyt") return "📓 Zeszyt";
-      if (second === "do-pelnej") return "⏱️ Ile do pełnej godziny";
+      if (second === "do-pelnej") return "⏱️ Minutes to the hour";
       return second ? `➗ ${MATHS_TOPICS.find((topic) => topic.id === second)?.titlePl ?? second}` : "➗ Matematyka";
     case "czytanie":
       return second ? `📚 ${READING_TEXTS.find((text) => text.id === second)?.titleEn ?? second}` : "📚 Czytanie";

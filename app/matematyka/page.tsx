@@ -44,10 +44,9 @@ export default function MathsHubPage() {
           ⏱️
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-lg font-black leading-tight">Ile do pełnej godziny?</span>
+          <span className="text-lg font-black leading-tight">Minutes to the hour</span>
           <span className="text-sm text-paper/65">
-            Kręć kółkiem minut (31–59) i zobacz od razu, ile zostaje do 60 i jak to powiedzieć po angielsku: „eleven
-            minutes to four”. Z podpowiedzią, jak doliczyć.
+            Ile zostaje do pełnej godziny: kręć kółkiem minut i mów po angielsku „eleven minutes to four”.
           </span>
         </span>
       </Link>
