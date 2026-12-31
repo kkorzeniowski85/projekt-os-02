@@ -165,6 +165,40 @@ export function pickSome<T>(items: readonly T[], count: number, random: () => nu
   return shuffle(items, random).slice(0, count);
 }
 
+/** Zadania (Attempt.item) zrobione dobrze w ostatnich sesjach tematu — ustępują innym. */
+export type RecentItems = ReadonlySet<string>;
+
+/** Losowanie jak pickSome, ale niedawno dobrze zrobione dopiero, gdy zabraknie innych. */
+export function pickFresh<T>(
+  items: readonly T[],
+  count: number,
+  itemOf: (item: T) => string,
+  recent: RecentItems = new Set(),
+): T[] {
+  const shuffled = shuffle(items);
+  const isRecent = (item: T) => recent.has(itemOf(item));
+  return [...shuffled.filter((item) => !isRecent(item)), ...shuffled.filter(isRecent)].slice(0, count);
+}
+
+/** Tyle ostatnich odpowiedzi z tematu bierzemy pod uwagę — ok. dwie sesje. */
+const RECENT_ANSWERS = 20;
+
+/**
+ * Co dziecko zrobiło dobrze w ostatnich dwóch sesjach tematu (liczy się
+ * ostatnia odpowiedź na dane zadanie — pomyłka może wrócić od razu).
+ */
+export function recentlyCorrect(
+  attempts: readonly { unitId: string; ts: number; item: string; correct: boolean | null }[],
+  unitId: string,
+): Set<string> {
+  const last = attempts
+    .filter((attempt) => attempt.unitId === unitId && attempt.correct !== null)
+    .sort((a, b) => a.ts - b.ts)
+    .slice(-RECENT_ANSWERS);
+  const results = new Map(last.map((attempt) => [attempt.item, attempt.correct]));
+  return new Set([...results].filter(([, correct]) => correct).map(([item]) => item));
+}
+
 /** Wszystkie dźwięki ćwiczenia — do audytu nagrań. */
 export function soundsOf(exercise: Exercise): Sound[] {
   const sounds: Sound[] = [];

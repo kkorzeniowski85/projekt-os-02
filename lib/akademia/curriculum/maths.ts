@@ -23,7 +23,9 @@ import {
   THOUSANDS_POOL,
 } from "./numbers";
 import {
+  pickFresh,
   pickSome,
+  type RecentItems,
   say,
   sayNumber,
   shuffle,
@@ -32,8 +34,8 @@ import {
   type Visual,
 } from "@/lib/akademia/session/exercise";
 
-/** Opcje budowy sesji — ustawienia urządzenia, które temat może brać pod uwagę. */
-export type MathsBuildOptions = { calcRange?: CalcRange };
+/** Opcje budowy sesji: ustawiony zakres liczb i zadania dobrze zrobione w ostatnich sesjach. */
+export type MathsBuildOptions = { calcRange?: CalcRange; recent?: RecentItems };
 
 export type MathsTopic = {
   id: string;
@@ -273,7 +275,7 @@ export const OPERATIONS: OperationItem[] = [
   { id: "round", en: "Round 47 to the nearest 10.", answer: 50, keyPl: "round to the nearest 10 = zaokrąglij do najbliższej dziesiątki", workingPl: "47 zaokrąglone do dziesiątek = 50 (bliżej 50 niż 40)" },
 ];
 
-function operationsSession(): Exercise[] {
+function operationsSession(options?: MathsBuildOptions): Exercise[] {
   const learn: Exercise = {
     id: "ops-learn",
     kind: "learn",
@@ -292,7 +294,7 @@ function operationsSession(): Exercise[] {
   };
   return [
     learn,
-    ...pickSome(OPERATIONS, 9).map(
+    ...pickFresh(OPERATIONS, 9, (item) => item.id, options?.recent).map(
       (item, i): Exercise => ({
         id: `ops-${item.id}-${i}`,
         kind: "typed",
@@ -467,8 +469,8 @@ export const WORD_PROBLEMS: WordProblem[] = [
   },
 ];
 
-function wordProblemsSession(): Exercise[] {
-  return pickSome(WORD_PROBLEMS, 6).map(
+function wordProblemsSession(options?: MathsBuildOptions): Exercise[] {
+  return pickFresh(WORD_PROBLEMS, 6, (problem) => problem.id, options?.recent).map(
     (problem, i): Exercise => ({
       id: `wp-${problem.id}-${i}`,
       kind: "typed",
@@ -1428,7 +1430,7 @@ export const MATHS_TOPICS: MathsTopic[] = [
     goalPl: "13 take away 5 — przez dziesiątkę, z kropkami. Zakres: do 20, 30, 50 albo 100.",
     parentIntroPl:
       "Najczęstszy kłopot to odejmowanie przez dziesiątkę (13 − 5, 22 − 7). Po błędnej odpowiedzi pojawia się przycisk „Pokaż na kropkach”, a po każdej odpowiedzi sposób krok po kroku i sprawdzenie dodawaniem. Pytania padają po angielsku: „take away”, „minus”. Zakres liczb wybierasz niżej — po poszerzeniu część zadań nadal jest z mniejszych liczb, żeby to, co już umie, nie znikło.",
-    build: (options) => subtractSession(options?.calcRange),
+    build: (options) => subtractSession(options?.calcRange, options?.recent),
     rangePicker: true,
   },
   {
@@ -1438,7 +1440,7 @@ export const MATHS_TOPICS: MathsTopic[] = [
     goalPl: "Subtract from, less than, the difference — działanie ukryte w słowach. Zakres do wyboru.",
     parentIntroPl:
       "Działanie pada tylko słowami: „subtract 4 from 12”, „3 less than 20”, „the difference between”, „altogether”, „how many are left” — i krótkie zadania z treścią. Najpierw rozpoznać, czy dodajemy, czy odejmujemy, potem liczyć. Kropki pokazują się dopiero po błędzie — wcześniej zdradzałyby działanie. Zakres liczb wybierasz niżej.",
-    build: (options) => wordsSession(options?.calcRange),
+    build: (options) => wordsSession(options?.calcRange, options?.recent),
     rangePicker: true,
   },
   {

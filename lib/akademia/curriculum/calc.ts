@@ -25,7 +25,7 @@
  * dopiero przy budowie sesji.
  */
 
-import { pickSome, say, type Exercise, type Visual } from "@/lib/akademia/session/exercise";
+import { pickFresh, pickSome, say, type Exercise, type RecentItems, type Visual } from "@/lib/akademia/session/exercise";
 
 export const CALC_RANGES = [20, 30, 50, 100] as const;
 export type CalcRange = (typeof CALC_RANGES)[number];
@@ -311,6 +311,16 @@ export function strategyPl(op: Op, a: number, b: number): string {
 const dots = (item: CalcItem): Visual =>
   item.op === "-" ? { kind: "dots", total: item.a, crossed: item.b } : { kind: "dots", total: item.a, added: item.b };
 
+/**
+ * Nazwa zadania w dzienniku. Temat 1: samo działanie („13−5”). Temat 2: forma
+ * słowna albo zadanie z treścią — raport ma pokazać, KTÓRE sformułowanie
+ * sprawia kłopot.
+ */
+function attemptItemOf(item: CalcItem, showSum: boolean): string {
+  if (showSum) return `${item.a}${item.op === "-" ? "−" : "+"}${item.b}`;
+  return item.group === "story" ? `story-${item.id}` : item.id;
+}
+
 function exerciseOf(item: CalcItem, index: number, showSum: boolean): Exercise {
   const r = result(item);
   const sign = item.op === "-" ? "−" : "+";
@@ -319,9 +329,7 @@ function exerciseOf(item: CalcItem, index: number, showSum: boolean): Exercise {
     id: `calc-${item.id}-${index}`,
     kind: "typed",
     exercise: "calc",
-    // Temat 1: samo działanie („13−5”). Temat 2: forma słowna albo zadanie z
-    // treścią — raport ma pokazać, KTÓRE sformułowanie sprawia kłopot.
-    item: showSum ? `${item.a}${sign}${item.b}` : item.group === "story" ? `story-${item.id}` : item.id,
+    item: attemptItemOf(item, showSum),
     promptEn: item.en,
     sound: say(item.en),
     // Temat 1: działanie widać obok okienka („13 − 5 = [ ]”); temat 2: tylko słowa.
@@ -336,9 +344,18 @@ function exerciseOf(item: CalcItem, index: number, showSum: boolean): Exercise {
 
 /**
  * Losowanie z podziałem na nowe i znane liczby: ok. 60% z najwyższego pasa
- * zakresu, reszta z niższych. Bez powtórzonego działania w jednej sesji.
+ * zakresu, reszta z niższych. Bez powtórzonego działania w jednej sesji;
+ * zrobione dobrze w ostatnich sesjach (`recent`) dopiero, gdy brakuje innych.
  */
-function pickForRange(bank: CalcItem[], group: Group, count: number, range: CalcRange, seen: Set<string>): CalcItem[] {
+function pickForRange(
+  bank: CalcItem[],
+  group: Group,
+  count: number,
+  range: CalcRange,
+  seen: Set<string>,
+  recent: RecentItems | undefined,
+): CalcItem[] {
+  const itemOf = (item: CalcItem) => attemptItemOf(item, bank === SUBTRACT_BANK);
   const fresh = (item: CalcItem) => !seen.has(`${item.a}${item.op}${item.b}`);
   const inRange = bank.filter((item) => item.group === group && item.band <= range && fresh(item));
   const top = inRange.filter((item) => item.band === range);
@@ -346,7 +363,7 @@ function pickForRange(bank: CalcItem[], group: Group, count: number, range: Calc
   const fromTop = lower.length === 0 ? count : Math.max(1, Math.round(count * 0.6));
   const picked: CalcItem[] = [];
   const take = (pool: CalcItem[], n: number) => {
-    for (const item of pickSome(pool, pool.length)) {
+    for (const item of pickFresh(pool, pool.length, itemOf, recent)) {
       if (picked.length >= count || n <= 0) break;
       const key = `${item.a}${item.op}${item.b}`;
       if (seen.has(key)) continue;
@@ -385,13 +402,13 @@ function learnSubtract(range: CalcRange): Exercise {
   };
 }
 
-export function subtractSession(range: CalcRange = DEFAULT_CALC_RANGE): Exercise[] {
+export function subtractSession(range: CalcRange = DEFAULT_CALC_RANGE, recent?: RecentItems): Exercise[] {
   const seen = new Set<string>();
   const items = [
-    ...pickForRange(SUBTRACT_BANK, "easy", 2, range, seen),
-    ...pickForRange(SUBTRACT_BANK, "cross", 5, range, seen),
-    ...pickForRange(SUBTRACT_BANK, "tens", 1, range, seen),
-    ...pickForRange(SUBTRACT_BANK, "two-digit", 2, range, seen),
+    ...pickForRange(SUBTRACT_BANK, "easy", 2, range, seen, recent),
+    ...pickForRange(SUBTRACT_BANK, "cross", 5, range, seen, recent),
+    ...pickForRange(SUBTRACT_BANK, "tens", 1, range, seen, recent),
+    ...pickForRange(SUBTRACT_BANK, "two-digit", 2, range, seen, recent),
   ];
   return [learnSubtract(range), ...items.map((item, i) => exerciseOf(item, i, true))];
 }
@@ -419,12 +436,12 @@ function learnWords(range: CalcRange): Exercise {
   };
 }
 
-export function wordsSession(range: CalcRange = DEFAULT_CALC_RANGE): Exercise[] {
+export function wordsSession(range: CalcRange = DEFAULT_CALC_RANGE, recent?: RecentItems): Exercise[] {
   const seen = new Set<string>();
   const items = [
-    ...pickForRange(WORDS_BANK, "words-sub", 5, range, seen),
-    ...pickForRange(WORDS_BANK, "words-add", 2, range, seen),
-    ...pickForRange(WORDS_BANK, "story", 3, range, seen),
+    ...pickForRange(WORDS_BANK, "words-sub", 5, range, seen, recent),
+    ...pickForRange(WORDS_BANK, "words-add", 2, range, seen, recent),
+    ...pickForRange(WORDS_BANK, "story", 3, range, seen, recent),
   ];
   return [learnWords(range), ...pickSome(items, items.length).map((item, i) => exerciseOf(item, i, false))];
 }
