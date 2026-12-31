@@ -61,22 +61,29 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.proba1.outputs.page_url || steps.proba2.outputs.page_url || steps.proba3.outputs.page_url }}
-    # Pages potrafią jeszcze kilkanaście minut „kończyć” poprzednią publikację
-    # i odrzucają wtedy nową („in progress deployment”, projekt-os-02,
-    # 2026-12-31). Dlatego do trzech prób z przerwą zamiast porażki.
+      url: ${{ steps.proba1.outputs.page_url || steps.proba2.outputs.page_url || steps.proba3.outputs.page_url || steps.proba4.outputs.page_url }}
+    # Po udanej publikacji Pages odrzuca następną jeszcze przez ok. 30 minut
+    # („in progress deployment”, choć status poprzedniej to już „succeed”) —
+    # zmierzone na projekt-os-02, 2026-12-31. Cztery próby w ciągu ok. 37 minut
+    # przeczekują tę blokadę; nowsza wysyłka czeka w kolejce (concurrency).
     steps:
       - id: proba1
         uses: actions/deploy-pages@v4
         continue-on-error: true
       - if: steps.proba1.outcome == 'failure'
-        run: sleep 240
+        run: sleep 600
       - id: proba2
         if: steps.proba1.outcome == 'failure'
         uses: actions/deploy-pages@v4
         continue-on-error: true
       - if: steps.proba2.outcome == 'failure'
-        run: sleep 420
+        run: sleep 720
       - id: proba3
         if: steps.proba2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.proba3.outcome == 'failure'
+        run: sleep 900
+      - id: proba4
+        if: steps.proba3.outcome == 'failure'
         uses: actions/deploy-pages@v4
