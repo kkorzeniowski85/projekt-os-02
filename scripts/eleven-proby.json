@@ -532,5 +532,11 @@
  "/audio/akademia/alice/phrases/two-point-five.mp3": 3,
  "/audio/akademia/george/phrases/two-thousand-five-hundred.mp3": 3,
  "zebra-D:/audio/alice/words/zebra.mp3": 1,
- "zebra-D:/audio/george/words/zebra.mp3": 1
+ "zebra-D:/audio/george/words/zebra.mp3": 1,
+ "/audio/akademia/alice/facts-q/5x3.mp3": 2,
+ "/audio/akademia/alice/facts-q/5x5.mp3": 3,
+ "/audio/akademia/alice/facts-eq/5x7.mp3": 1,
+ "/audio/akademia/alice/facts-q/9x2.mp3": 1,
+ "/audio/akademia/alice/facts-q/9x9.mp3": 1,
+ "/audio/akademia/alice/facts-q/10x9.mp3": 1
 }

@@ -13,6 +13,7 @@ import {
   TABLE_TIPS,
   type Question,
 } from "@/lib/akademia/curriculum/tables";
+import { divisionEqualsEn } from "@/lib/akademia/curriculum/factSpeech";
 import { pl } from "@/lib/akademia/pl";
 import type { FactState } from "@/lib/akademia/progress/types";
 import {
@@ -54,6 +55,9 @@ export function factExercise(
     item: `${a}x${b}`,
     heading: isNew && exercise === "fact" ? "✨ Nowy fakt" : undefined,
     visual: { kind: "big", text: `${a} × ${b} =` },
+    // Na starcie pytanie pełnym zdaniem („What is three times four?”), po
+    // odpowiedzi całe równanie (revealSound) — prośba rodzica 2026-12-31.
+    sound: { kind: "factQuestion", a, b },
     answer: a * b,
     fastMs: FACT_RULES.fastMs,
     revealText: `${a} × ${b} = ${a * b}`,
@@ -220,6 +224,8 @@ export function buildCountingSession(table: number): Exercise[] {
     sound: say(`How many ${plural} are there in ${table * k}?`),
     answer: k,
     revealText: `${table * k} ÷ ${table} = ${k}`,
+    // Po odpowiedzi całe zdanie na głos (prośba rodzica 2026-12-31).
+    revealSound: say(divisionEqualsEn(table * k, table)),
     explainPl: `„How many ${plural} in ${table * k}?” — ile razy ${table} mieści się w ${table * k}. Licz skokami co ${table}, aż dojdziesz do ${table * k}: zrobisz ${pl(k, "skok", "skoki", "skoków")}. To dzielenie: ${table * k} ÷ ${table} = ${k}.`,
   });
 
@@ -237,7 +243,9 @@ export function countingPhrases(): string[] {
       phrases.push(`${lots} lots of ${table}`, `${lots} groups of ${table}`, `${lots} times ${table}`, `${lots} multiplied by ${table}`);
     }
     for (let groups = 2; groups <= 9; groups++) phrases.push(`What is ${groups} lots of ${table}?`);
-    for (let k = 3; k <= 10; k++) phrases.push(`How many ${plural} are there in ${table * k}?`);
+    for (let k = 3; k <= 10; k++) {
+      phrases.push(`How many ${plural} are there in ${table * k}?`, divisionEqualsEn(table * k, table));
+    }
   }
   return phrases;
 }

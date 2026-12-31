@@ -11,6 +11,9 @@
  *  - polecenia nauczyciela (Język klasy) — George („głos nauczyciela”);
  *  - Czytanie — cała historia jednym głosem, kolejna drugim;
  *  - reszta (matematyka, zegar) — na zmianę, każde zdanie jednym głosem.
+ *  Pytania i równania tabliczki (facts-q, facts-eq: „What is three times four?”,
+ *  „Three times four equals twelve.”, 2026-12-31) — Alice; nagrania jednorazowe
+ *  (ok. 7 tys. znaków), zapasem są nagrania Edge z generate-audio.mjs.
  *
  * Liczby cyframi zamieniamy przed wysłaniem na brytyjski zapis słowny
  * („350” → „three hundred and fifty”, „£10” → „ten pounds”) — inaczej lektor
@@ -32,6 +35,7 @@ import { READING_TEXTS } from "../../lib/akademia/curriculum/reading.ts";
 import { classroomPhrases } from "../../lib/akademia/curriculum/classroom.ts";
 import { countingPhrases } from "../../lib/akademia/tables/sessions.ts";
 import { ELEVEN_VOICE_IDS } from "../../lib/voices.ts";
+import { factEqualsEn, factQuestionEn } from "../../lib/akademia/curriculum/factSpeech.ts";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
@@ -65,6 +69,10 @@ for (const a of TABLES) for (const b of TABLES) {
   add("tabliczka", "alice", "facts", `${a}x${b}`, `${numberToWords(a)} times ${numberToWords(b)} is ${numberToWords(a * b)}`);
 }
 for (const text of new Set(countingPhrases())) add("liczenie", "alice", "phrases", audioSlug(text), text);
+for (const a of TABLES) for (const b of TABLES) {
+  add("pytania", "alice", "facts-q", `${a}x${b}`, factQuestionEn(a, b));
+  add("rownania", "alice", "facts-eq", `${a}x${b}`, factEqualsEn(a, b));
+}
 for (const text of new Set(classroomPhrases())) add("polecenia", "george", "phrases", audioSlug(text), text);
 READING_TEXTS.forEach((story, index) => {
   const voice = index % 2 === 0 ? "alice" : "george";
@@ -109,7 +117,7 @@ if (args.includes("--list")) {
 if (dry) process.exit(0);
 
 const key = readFileSync(path.join(homedir(), ".elevenlabs", "api-key.txt"), "utf8").trim();
-for (const voice of ["alice", "george"]) for (const dir of ["numbers", "facts", "phrases"]) mkdirSync(path.join(base, voice, dir), { recursive: true });
+for (const voice of ["alice", "george"]) for (const dir of ["numbers", "facts", "facts-q", "facts-eq", "phrases"]) mkdirSync(path.join(base, voice, dir), { recursive: true });
 
 let spent = 0;
 let created = 0;

@@ -106,14 +106,24 @@ export function ExerciseScreen({
 
 // --- Klocki wspólne ------------------------------------------------------------
 
-/** Gra dźwięk pytania na starcie; gdy przeglądarka zablokuje — prosi o stuknięcie. */
-function useAutoSound(exercise: Exercise, enabled = true): [boolean, () => void] {
+/** Najdłużej tyle czytania pytania odliczamy od czasu odpowiedzi (nagrania mają do 2,6 s; reszta to zapas na wolne tempo i sieć). */
+const MAX_READING_MS = 4000;
+/** Najdłużej tyle ekran czeka na przeczytanie równania — zawieszone nagranie nie zatrzyma sesji. */
+const MAX_REVEAL_MS = 8000;
+
+/**
+ * Gra dźwięk pytania na starcie; gdy przeglądarka zablokuje — prosi o stuknięcie.
+ * `onRead` (opcjonalnie) — pytanie zostało przeczytane do końca.
+ */
+function useAutoSound(exercise: Exercise, enabled = true, onRead?: () => void): [boolean, () => void] {
   const [needsTap, setNeedsTap] = useState(false);
   useEffect(() => {
     if (!exercise.sound || !enabled) return;
     let cancelled = false;
-    void playSound(exercise.sound).then((result) => {
-      if (!cancelled) setNeedsTap(result.source === "unavailable");
+    void playSound(exercise.sound, { wait: Boolean(onRead) }).then((result) => {
+      if (cancelled) return;
+      setNeedsTap(result.source === "unavailable");
+      if (result.source !== "unavailable") onRead?.();
     });
     return () => {
       cancelled = true;
@@ -631,7 +641,23 @@ function ChoiceButton({
 type TypedPhase = "answer" | "correct" | "repair" | "repaired";
 
 function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt, answerMs }: Props<"typed">) {
-  const [needsTap, clearTap] = useAutoSound(exercise, !firstAttempt);
+  /**
+   * Tabliczka na czas: ile zajęło lektorowi przeczytanie pytania. Odliczamy to
+   * od czasu odpowiedzi — inaczej dziecko, które czeka na koniec pytania
+   * (ok. 2 s), nie zmieściłoby się w progu płynności (FACT_RULES.fastMs) i
+   * znany fakt spadałby w pudełkach. Kto odpowie w trakcie czytania, ma czas
+   * od pokazania ekranu.
+   */
+  const readingMs = useRef(0);
+  const [needsTap, clearTap] = useAutoSound(
+    exercise,
+    !firstAttempt,
+    exercise.fastMs
+      ? () => {
+          readingMs.current = Math.min(answerMs(), MAX_READING_MS);
+        }
+      : undefined,
+  );
   const [value, setValue] = useState("");
   const [phase, setPhase] = useState<TypedPhase>(
     firstAttempt ? (firstAttempt.correct === false ? "repair" : "correct") : "answer",
@@ -646,6 +672,8 @@ function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt,
    * dziecko liczyło kropki, zamiast najpierw spróbować w pamięci.
    */
   const [hintShown, setHintShown] = useState(false);
+  /** Lektor czyta równanie po trafieniu — do końca nagrania ekran stoi. */
+  const [speaking, setSpeaking] = useState(false);
   const later = useLater();
   // Kropki i ramka po błędzie potrafią zepchnąć klawiaturę pod ekran (telefon) —
   // dosuwamy ją, żeby Enter był widoczny. „nearest” nie rusza strony, gdy widać.
@@ -663,7 +691,7 @@ function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt,
     wasWrong,
     holdsScreen(exercise, mode),
     onNext,
-    paused,
+    paused || speaking,
     exercise.fastMs ? 650 : 1000,
   );
 
@@ -671,7 +699,7 @@ function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt,
     // Sam minus to jeszcze nie liczba — Enter nic nie robi, jak przy pustym okienku.
     if (value === "" || value === "-" || paused) return;
     if (phase === "answer") {
-      const ms = answerMs();
+      const ms = Math.max(1, answerMs() - readingMs.current);
       const isRight = Number(value) === exercise.answer;
       onAnswer({
         ts: Date.now(),
@@ -686,6 +714,15 @@ function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt,
         if (exercise.fastMs && ms <= exercise.fastMs) {
           setFast(true);
           setTimeout(playFastDing, 120);
+        }
+        // Za każdym razem całe równanie na głos („Three times four equals
+        // twelve.”), a ekran idzie dalej dopiero, gdy lektor skończy.
+        if (exercise.revealSound) {
+          setSpeaking(true);
+          later(() => {
+            void playSound(exercise.revealSound!, { wait: true }).finally(() => setSpeaking(false));
+          }, 350);
+          later(() => setSpeaking(false), MAX_REVEAL_MS);
         }
         setPhase("correct");
       } else {
@@ -729,8 +766,24 @@ function TypedExercise({ exercise, mode, onAnswer, onNext, paused, firstAttempt,
               </span>
             )}
           </div>
-          {exercise.promptEn && (
+          {exercise.promptEn ? (
             <PromptBlock exercise={{ ...exercise, visual: undefined, heading: undefined }} needsTap={needsTap} clearTap={clearTap} />
+          ) : (
+            // Tabliczka: pytanie jest tylko na głos (bez tekstu) — przycisk do
+            // powtórki, pulsuje, gdy przeglądarka zablokowała samo odtworzenie.
+            exercise.sound &&
+            phase === "answer" && (
+              <div className={needsTap ? "animate-pulse-ring rounded-full" : undefined}>
+                <Speaker
+                  size="sm"
+                  onPlay={() => {
+                    clearTap();
+                    void playSound(exercise.sound!);
+                  }}
+                  ariaLabel="Posłuchaj pytania"
+                />
+              </div>
+            )
           )}
         </>
       ) : (

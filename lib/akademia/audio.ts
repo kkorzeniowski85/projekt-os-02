@@ -16,6 +16,7 @@
  *  - /audio/akademia/phrases/<slug>.mp3 — zdania, pytania, polecenia (slug: lib/akademia/curriculum/slug.ts).
  */
 
+import { factEqualsEn, factQuestionEn } from "./curriculum/factSpeech";
 import { numberToWords } from "./curriculum/numbers";
 import { audioSlug } from "./curriculum/slug";
 import type { Sound } from "./session/exercise";
@@ -34,8 +35,19 @@ export function numberClipPath(n: number): string {
   return `${CLIP_BASE}/numbers/${n}.mp3`;
 }
 
+/** Dawne nagranie faktu („seven times eight is fifty-six”) — zapas, gdy nie ma „equals”. */
 export function factClipPath(a: number, b: number): string {
   return `${CLIP_BASE}/facts/${a}x${b}.mp3`;
+}
+
+/** Równanie po odpowiedzi: „Three times four equals twelve.” */
+export function factEqualsClipPath(a: number, b: number): string {
+  return `${CLIP_BASE}/facts-eq/${a}x${b}.mp3`;
+}
+
+/** Pytanie na starcie ekranu: „What is three times four?” */
+export function factQuestionClipPath(a: number, b: number): string {
+  return `${CLIP_BASE}/facts-q/${a}x${b}.mp3`;
 }
 
 export function textClipPath(text: string): string {
@@ -448,13 +460,26 @@ export function playNumber(n: number, options: PlayOptions = {}): Promise<Playba
   );
 }
 
+/**
+ * Równanie z tabliczki: „Three times four equals twelve.” (prośba rodzica
+ * 2026-12-31). Dopóki urządzenie nie ma nowego nagrania, gra dawne „… is …”
+ * (też poprawne), a dopiero bez obu — synteza.
+ */
 export function playFact(a: number, b: number, options: PlayOptions = {}): Promise<PlaybackResult> {
+  return manual(async () => {
+    const equals = factEqualsClipPath(a, b);
+    const hasEquals = (await clipState(await voicedPath(equals))) !== "no";
+    return playClipOrSpeak(hasEquals ? equals : factClipPath(a, b), factEqualsEn(a, b), {
+      wait: options.wait ?? false,
+      rate: 0.85,
+    });
+  });
+}
+
+/** Pytanie z tabliczki pełnym zdaniem: „What is three times four?” */
+export function playFactQuestion(a: number, b: number, options: PlayOptions = {}): Promise<PlaybackResult> {
   return manual(() =>
-    playClipOrSpeak(
-      factClipPath(a, b),
-      `${numberToWords(a)} times ${numberToWords(b)} is ${numberToWords(a * b)}`,
-      { wait: options.wait ?? false, rate: 0.85 },
-    ),
+    playClipOrSpeak(factQuestionClipPath(a, b), factQuestionEn(a, b), { wait: options.wait ?? false, rate: 0.85 }),
   );
 }
 
@@ -471,6 +496,8 @@ export function playSound(sound: Sound, options: PlayOptions = {}): Promise<Play
       return playNumber(sound.value, options);
     case "fact":
       return playFact(sound.a, sound.b, options);
+    case "factQuestion":
+      return playFactQuestion(sound.a, sound.b, options);
     case "text":
       return playText(sound.value, options);
   }
@@ -482,7 +509,9 @@ export function soundClipPath(sound: Sound): string {
     case "number":
       return numberClipPath(sound.value);
     case "fact":
-      return factClipPath(sound.a, sound.b);
+      return factEqualsClipPath(sound.a, sound.b);
+    case "factQuestion":
+      return factQuestionClipPath(sound.a, sound.b);
     case "text":
       return textClipPath(sound.value);
   }

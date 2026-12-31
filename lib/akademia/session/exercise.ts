@@ -12,7 +12,9 @@
 export type Sound =
   | { kind: "number"; value: number }
   | { kind: "text"; value: string }
-  | { kind: "fact"; a: number; b: number };
+  | { kind: "fact"; a: number; b: number }
+  /** Pytanie z tabliczki pełnym zdaniem: „What is three times four?” (curriculum/factSpeech.ts). */
+  | { kind: "factQuestion"; a: number; b: number };
 
 export const say = (value: string): Sound => ({ kind: "text", value });
 export const sayNumber = (value: number): Sound => ({ kind: "number", value });

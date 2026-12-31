@@ -3,7 +3,10 @@
  * (scripts/akcent/akcent.py) słyszy amerykańskie miękkie „t” albo wyraźne „r”
  * częściej niż w tym samym zdaniu z dawnego brytyjskiego nagrania (Edge en-GB).
  *
- *   node scripts/akcent/popraw-zdania.mjs plan.json PYTHON AKCENT_PY
+ *   node scripts/akcent/popraw-zdania.mjs plan.json PYTHON AKCENT_PY [--ten-sam-glos]
+ *
+ * --ten-sam-glos: także w Akademii nagrywa tym samym lektorem (tabliczkę czyta
+ * zawsze Alice — zmiana głosu w co trzecim pytaniu brzmiałaby przypadkowo).
  *
  * plan.json: { switchable: [{url}], single: [{url, text}] }
  *  - switchable: drugi głos ma to zdanie bez zastrzeżeń → plik usuwamy i
@@ -21,7 +24,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const PUB = path.join(root, "public");
-const [planFile, PY, AKCENT] = process.argv.slice(2);
+const sameVoice = process.argv.includes("--ten-sam-glos");
+const [planFile, PY, AKCENT] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const plan = JSON.parse(readFileSync(planFile, "utf8"));
 const key = readFileSync(path.join(homedir(), ".elevenlabs", "api-key.txt"), "utf8").trim();
 const VOICE_IDS = { alice: "Xb7hH8MSUJpSbSDYk0k2", george: "JBFqnCBsd6RMkjVDRZzb" };
@@ -68,7 +72,7 @@ for (let attempt = 0; attempt < STYLES.length && todo.length > 0; attempt++) {
   const cands = [];
   for (const item of todo) {
     const own = item.url.match(/\/(alice|george)\//)[1];
-    const voice = item.url.startsWith("/audio/akademia/") && attempt === 0 ? (own === "alice" ? "george" : "alice") : own;
+    const voice = !sameVoice && item.url.startsWith("/audio/akademia/") && attempt === 0 ? (own === "alice" ? "george" : "alice") : own;
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_IDS[voice]}?output_format=mp3_44100_64`, {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },

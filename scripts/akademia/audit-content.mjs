@@ -44,7 +44,7 @@ const missingSounds = new Set();
 function checkSound(sound, where) {
   if (sound.kind === "text" && !phrases.has(sound.value)) missingSounds.add(`${where}: "${sound.value}"`);
   if (sound.kind === "number" && !numbers.has(sound.value)) missingSounds.add(`${where}: liczba ${sound.value}`);
-  if (sound.kind === "fact" && (!TABLES.includes(sound.a) || !TABLES.includes(sound.b))) {
+  if ((sound.kind === "fact" || sound.kind === "factQuestion") && (!TABLES.includes(sound.a) || !TABLES.includes(sound.b))) {
     missingSounds.add(`${where}: fakt ${sound.a}x${sound.b}`);
   }
 }

@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { numbersWithAudio, numberToWords } from "../../lib/akademia/curriculum/numbers.ts";
 import { audioSlug } from "../../lib/akademia/curriculum/slug.ts";
 import { TABLES } from "../../lib/akademia/curriculum/tables.ts";
+import { factEqualsEn, factQuestionEn } from "../../lib/akademia/curriculum/factSpeech.ts";
 import { mathsPhrases } from "../../lib/akademia/curriculum/maths.ts";
 import { readingPhrases } from "../../lib/akademia/curriculum/reading.ts";
 import { classroomPhrases } from "../../lib/akademia/curriculum/classroom.ts";
@@ -37,6 +38,9 @@ const root = path.join(fileURLToPath(new URL("../../", import.meta.url)));
 const dirs = {
   numbers: path.join(root, "public", "audio", "akademia", "numbers"),
   facts: path.join(root, "public", "audio", "akademia", "facts"),
+  // Pytanie i równanie z tabliczki pełnym zdaniem (curriculum/factSpeech.ts, 2026-12-31).
+  factsQ: path.join(root, "public", "audio", "akademia", "facts-q"),
+  factsEq: path.join(root, "public", "audio", "akademia", "facts-eq"),
   phrases: path.join(root, "public", "audio", "akademia", "phrases"),
 };
 Object.values(dirs).forEach((dir) => mkdirSync(dir, { recursive: true }));
@@ -85,6 +89,14 @@ for (const a of TABLES) {
       `${numberToWords(a)} times ${numberToWords(b)} is ${numberToWords(a * b)}`,
       "-10%",
     ]);
+  }
+}
+
+// Pytanie na starcie ekranu i równanie po odpowiedzi — pełnym zdaniem, jak w szkole.
+for (const a of TABLES) {
+  for (const b of TABLES) {
+    jobs.push([path.join(dirs.factsQ, `${a}x${b}.mp3`), factQuestionEn(a, b), "-10%"]);
+    jobs.push([path.join(dirs.factsEq, `${a}x${b}.mp3`), factEqualsEn(a, b), "-10%"]);
   }
 }
 
