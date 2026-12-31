@@ -64,8 +64,8 @@ export function AkademiaPanel() {
           tygodniowo) wystarczy z zapasem, pod warunkiem regularności.
         </p>
         <p className="mt-2 text-xs text-paper/55">
-          W misji na dziś tabliczka jest krokiem 2: lekcja „Liczymy co N”, gdy wchodzi nowa
-          tabliczka, a w pozostałe dni trening. Inny dział Akademii jest krokiem dla chętnych.
+          W misji na dziś tabliczka jest krokiem 3: lekcja „Liczymy co N”, gdy wchodzi nowa
+          tabliczka, a w pozostałe dni trening. Krok 4 to dział Akademii, który najdłużej czekał.
         </p>
       </Card>
 

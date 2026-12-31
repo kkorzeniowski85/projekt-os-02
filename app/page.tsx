@@ -3,7 +3,8 @@
 /**
  * Ekran główny — "baza drużyny".
  *
- * Kolejność: misja na dziś (2 kroki + 1 dla chętnych, lib/dailyMission.ts),
+ * Kolejność: misja na dziś (4 kroki, lib/dailyMission.ts; po niej na życzenie
+ * kolejne, krótsze lekcje — lib/extraLessons.ts),
  * potem MENU DZIAŁÓW: jednakowe kafelki w dwóch grupach (Dźwięki i
  * słowa / Akademia), potem drużyna i tempo głosu.
  *
@@ -45,6 +46,7 @@ import { TALK_ENTRIES } from "@/lib/curriculum/talk";
 import { spellPoolSize } from "@/lib/progress/spell";
 import { TOPICS } from "@/lib/curriculum/vocab";
 import { combinedMission, type MissionStepView } from "@/lib/dailyMission";
+import { addExtraLesson, extraLessonSteps, planExtraLesson, useExtraLessons } from "@/lib/extraLessons";
 import { HEROES } from "@/lib/heroes";
 import { reviewCount } from "@/lib/progress/review";
 import { useProgress } from "@/lib/progress/store";
@@ -90,8 +92,14 @@ export default function HomePage() {
   const ready = ligaReady && akademiaReady;
 
   const mission = combinedMission(state, akademia);
-  const firstUndone = mission.steps.findIndex((step) => !step.done);
-  const stepsDone = mission.steps.filter((step) => step.done).length;
+  // Kolejna lekcja na życzenie: gdy jest, zajmuje miejsce wykonanej misji.
+  const extraLessons = useExtraLessons();
+  const extra = extraLessons[extraLessons.length - 1];
+  const steps = extra ? extraLessonSteps(extra, state, akademia) : mission.steps;
+  const lessonNumber = extraLessons.length + 1;
+  const lessonDone = steps.every((step) => step.done);
+  const firstUndone = steps.findIndex((step) => !step.done);
+  const stepsDone = steps.filter((step) => step.done).length;
 
   const masteredCount = Object.values(state.sounds).filter(
     (sound) => sound.status === "mastered",
@@ -121,8 +129,7 @@ export default function HomePage() {
 
   // Powtórka pomylonych słówek: osobny wiersz pod misją, chyba że misja już ją zawiera.
   const toReview = ready ? reviewCount(state) : 0;
-  const reviewInMission =
-    mission.steps.some((step) => step.href === "/powtorka") || mission.bonus?.href === "/powtorka";
+  const reviewInMission = steps.some((step) => step.href === "/powtorka");
 
   const of = (done: number, total: number, word: string, loaded: boolean) =>
     loaded ? `${done}/${total} ${word}` : "…";
@@ -249,19 +256,23 @@ export default function HomePage() {
         <Card className="border-hero-gold/40 bg-hero-gold/10">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-bold tracking-wide text-hero-gold uppercase">
-              {ready && mission.done
-                ? "Misja na dziś wykonana! 🎉"
-                : role === "phone"
-                  ? "Szybka misja"
-                  : "Misja na dziś"}
+              {extra
+                ? lessonDone
+                  ? `Lekcja ${lessonNumber} zrobiona! 🎉`
+                  : `Lekcja ${lessonNumber} — krótsza`
+                : ready && lessonDone
+                  ? "Misja na dziś wykonana! 🎉"
+                  : role === "phone"
+                    ? "Szybka misja"
+                    : "Misja na dziś"}
             </p>
-            {ready && mission.steps.length > 0 && (
+            {ready && steps.length > 0 && (
               <p
                 className="flex items-center gap-2 text-sm font-bold text-paper/80"
-                aria-label={`Zrobione kroki: ${stepsDone} z ${mission.steps.length}`}
+                aria-label={`Zrobione kroki: ${stepsDone} z ${steps.length}`}
               >
                 <span className="flex gap-1.5" aria-hidden>
-                  {mission.steps.map((step, index) => (
+                  {steps.map((step, index) => (
                     <span
                       key={index}
                       className={`h-3 w-3 rounded-full ${step.done ? "bg-hero-lime" : "bg-white/20"}`}
@@ -269,20 +280,20 @@ export default function HomePage() {
                   ))}
                 </span>
                 <span aria-hidden>
-                  {stepsDone} z {mission.steps.length}
+                  {stepsDone} z {steps.length}
                 </span>
               </p>
             )}
           </div>
           {!ready && (
             <div className="mt-3 flex flex-col gap-2" aria-hidden>
-              {[0, 1, 2].map((i) => (
+              {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="h-16 animate-pulse rounded-2xl bg-white/10" />
               ))}
             </div>
           )}
           <ol className={`mt-3 flex flex-col gap-3 ${ready ? "" : "hidden"}`}>
-            {mission.steps.map((step, index) => (
+            {steps.map((step, index) => (
               <li key={`${step.href}-${index}`}>
                 <MissionLink step={step} highlighted={index === firstUndone} />
                 {!step.done && (step.alternative || step.note) && (
@@ -301,12 +312,17 @@ export default function HomePage() {
               </li>
             ))}
           </ol>
-          {ready && mission.bonus && (
-            <div className="mt-4 border-t border-dashed border-white/20 pt-3">
-              <p className="mb-2 text-xs font-bold tracking-wide text-hero-cyan uppercase">
-                ⭐ Dla chętnych — nieobowiązkowe
-              </p>
-              <MissionLink step={mission.bonus} bonus />
+          {/* Wszystko zrobione: na dziś wystarczy, ale chętny dostaje następną lekcję. */}
+          {ready && lessonDone && (
+            <div className="mt-4 flex flex-col items-center gap-2 text-center">
+              <button
+                type="button"
+                onClick={() => addExtraLesson(planExtraLesson(state, akademia, lessonNumber + 1))}
+                className="flex min-h-14 items-center gap-3 rounded-blob bg-hero-blue px-6 py-3 text-xl font-black shadow-[0_6px_0_#1c47b3] transition active:translate-y-1 active:shadow-none"
+              >
+                <span aria-hidden>🚀</span> Chcę kolejną lekcję
+              </button>
+              <p className="text-sm text-paper/75">Będzie krótsza: 3 kroki. Możesz też skończyć — na dziś wystarczy.</p>
             </div>
           )}
           {/* Dni nauki w tym tygodniu — bez serii: opuszczony dzień niczego nie kasuje. */}
@@ -330,12 +346,6 @@ export default function HomePage() {
                 {weekDone >= WEEK_GOAL_DAYS ? `${weekDone} dni — cel tygodnia zdobyty! 🏆` : `${weekDone} z ${WEEK_GOAL_DAYS} dni`}
               </span>
             </div>
-          )}
-          {ready && mission.done && (
-            <p className="mt-3 text-sm text-paper/75">
-              Na dziś wystarczy. Krótko i codziennie działa lepiej niż długo raz w tygodniu.
-              {mission.bonus && !mission.bonus.done ? " Masz ochotę na więcej? Zadanie dla chętnych czeka." : ""}
-            </p>
           )}
         </Card>
 
@@ -553,22 +563,12 @@ function TileIcon({ children, className }: { children: ReactNode; className: str
 }
 
 /** Krok misji — cały wiersz to jeden cel dotykowy (jak w misji Akademii). */
-function MissionLink({
-  step,
-  highlighted = false,
-  bonus = false,
-}: {
-  step: MissionStepView;
-  highlighted?: boolean;
-  bonus?: boolean;
-}) {
+function MissionLink({ step, highlighted = false }: { step: MissionStepView; highlighted?: boolean }) {
   const tone = step.done
     ? "bg-hero-lime/15"
     : highlighted
       ? "bg-hero-blue shadow-[0_6px_0_#1c47b3] active:shadow-none"
-      : bonus
-        ? "border border-dashed border-hero-cyan/40 bg-white/5"
-        : "bg-white/10";
+      : "bg-white/10";
   return (
     <Link
       href={step.href}

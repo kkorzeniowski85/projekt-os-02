@@ -39,7 +39,7 @@ function isToday(ts: number, now: number): boolean {
  * Sesja, która naprawdę coś zrobiła — przerwana po dwóch zadaniach nie odhacza
  * misji (ten sam próg, od którego sesja zmienia ocenę tematu).
  */
-function counts(session: SessionRecord): boolean {
+export function sessionCounts(session: SessionRecord): boolean {
   return session.scored >= RULES.minScoredForStatus;
 }
 
@@ -114,13 +114,13 @@ export function heldNewTable(state: ProgressState, now = Date.now()): number | n
   const trainedToday = state.sessions.some(
     // Ten sam próg co krok „Trening" w misji: przerwany po dwóch pytaniach
     // trening się nie liczy, więc następny może jeszcze wprowadzać fakty.
-    (session) => session.module === "tables" && session.kind === "practice" && isToday(session.endedTs, now) && counts(session),
+    (session) => session.module === "tables" && session.kind === "practice" && isToday(session.endedTs, now) && sessionCounts(session),
   );
   return trainedToday ? focus : null;
 }
 
 export function dailyMission(state: ProgressState, now = Date.now()): MissionStep[] {
-  const today = state.sessions.filter((session) => isToday(session.endedTs, now) && counts(session));
+  const today = todaysSessions(state, now);
   const steps: MissionStep[] = [];
 
   // Krok 1: lekcja nowej tabliczki (zrobiona dziś zostaje na liście z ✅ —
@@ -157,20 +157,45 @@ export function dailyMission(state: ProgressState, now = Date.now()): MissionSte
   }
 
   // Krok 2: codzienny trening.
-  steps.push({
+  steps.push(trainingStep(state, now));
+
+  // Krok 3: dział, który najdłużej czekał (zrobiony dziś zostaje jako „zrobione").
+  const department = departmentStep(state, now);
+  if (department) steps.push(department);
+  return steps;
+}
+
+function todaysSessions(state: ProgressState, now: number): SessionRecord[] {
+  return state.sessions.filter((session) => isToday(session.endedTs, now) && sessionCounts(session));
+}
+
+/** Codzienny trening tabliczki. */
+export function trainingStep(state: ProgressState, now = Date.now()): MissionStep {
+  return {
     module: "tables",
     emoji: "⚡",
     title: "Trening tabliczki",
     subtitle: "ok. 5 minut",
     href: "/tabliczka/trening/",
-    done: trainedToday,
-  });
+    done: todaysSessions(state, now).some((session) => session.module === "tables" && session.kind === "practice"),
+  };
+}
 
-  // Krok 3: dział, który najdłużej czekał (zrobiony dziś zostaje jako „zrobione").
+/**
+ * Dział Akademii poza tabliczką, który najdłużej czekał. Zrobiony dziś zostaje
+ * na liście jako „zrobione” — chyba że pytamy o NASTĘPNY (`next`: kolejna
+ * lekcja tego samego dnia, lib/extraLessons.ts).
+ */
+export function departmentStep(
+  state: ProgressState,
+  now = Date.now(),
+  { next = false }: { next?: boolean } = {},
+): MissionStep | null {
+  const today = todaysSessions(state, now);
   const lastOf = (module: ModuleId) =>
     Math.max(0, ...state.sessions.filter((session) => session.module === module).map((session) => session.endedTs));
   const others = (["tasks", "maths", "reading"] as const).slice().sort((a, b) => lastOf(a) - lastOf(b));
-  const doneToday = others.find((module) => today.some((session) => session.module === module));
+  const doneToday = next ? undefined : others.find((module) => today.some((session) => session.module === module));
   const module = doneToday ?? others[0];
   const doneSession = doneToday
     ? today.filter((session) => session.module === doneToday).slice(-1)[0]
@@ -178,15 +203,13 @@ export function dailyMission(state: ProgressState, now = Date.now()): MissionSte
   const unit =
     (doneSession && MODULE_UNITS[module].find((candidate) => candidate.id === doneSession.unitId)) ??
     nextUnit(state, module);
-  if (unit) {
-    steps.push({
-      module,
-      emoji: unit.emoji,
-      title: unit.title,
-      subtitle: MODULE_NAME[module],
-      href: unit.href,
-      done: Boolean(doneToday),
-    });
-  }
-  return steps;
+  if (!unit) return null;
+  return {
+    module,
+    emoji: unit.emoji,
+    title: unit.title,
+    subtitle: MODULE_NAME[module],
+    href: unit.href,
+    done: Boolean(doneToday),
+  };
 }

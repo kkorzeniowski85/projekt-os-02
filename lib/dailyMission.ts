@@ -1,32 +1,32 @@
 /**
- * „Misja na dziś" połączonej Ligi: dwa kroki + jeden dla chętnych.
+ * „Misja na dziś" połączonej Ligi: cztery kroki, razem ok. 15 minut.
  *
  *  1. Dźwięki — krok misji dawnej Ligi Dźwięków, ta sama logika co na jej
  *     stronie głównej: dźwięk z recommendNext, a obok słowa i zwroty z
  *     recommendNextTopic. Krok zalicza dzisiejsza sesja dźwięku ALBO słów.
  *     Gdy wszystkie dźwięki są opanowane (recommendNext: „all-done"), krokiem
  *     są od razu słowa.
- *  2. Tabliczka — pierwszy krok misji Akademii (lib/akademia/mission.ts):
+ *  2. Mówienie — Rozmowa z bohaterem (speakingStep), w każdej misji.
+ *  3. Tabliczka — pierwszy krok misji Akademii (lib/akademia/mission.ts):
  *     lekcja „Liczymy co N", gdy misja Akademii ją stawia (zasada „lekcja
  *     przed nowymi faktami"), a inaczej codzienny trening. Stan „zrobione"
  *     liczy mission.ts, bez zmian.
- *  3. Dla chętnych — więcej czytania: druga sesja dźwięków tego dnia
- *     (readingBonus niżej). Nieobowiązkowy: misja jest wykonana po krokach 1
- *     i 2. Decyzja rodzica (24.09.2026): dziecko dużo rozumie ze słuchu, ale
- *     czytanie (składanie liter w słowa) dopiero się zaczyna — chętny dzień
- *     ma dawać więcej czytania, a nie kolejny dział Akademii (działy są dalej
- *     pod ręką w sekcji Akademia na stronie głównej).
+ *  4. Dział Akademii, który najdłużej czekał (matematyka, czytanie, język
+ *     klasy). Doszedł 2026-12-31, na prośbę rodzica o dłuższą lekcję dnia:
+ *     trzy kroki zajmowały dziecku ok. 9 minut.
+ *
+ * Po misji dziecko może poprosić o kolejną, krótszą lekcję — lib/extraLessons.ts.
+ * Zastąpiła krok „dla chętnych” (więcej czytania, decyzja rodzica z
+ * 24.09.2026); czytanie jest teraz pierwszym krokiem tamtych lekcji (moreReading).
  *
  * Tu jest tylko rama: oba silniki liczą swoje rekomendacje jak dotąd, a ten
  * moduł wybiera z nich kroki. Bez dat i odliczania — to ekran dziecka.
  */
 
-import { isTalkSession, spokenToday } from "@/lib/progress/talk";
+import { isTalkSession, SPOKEN_FOR_STEP, spokenToday } from "@/lib/progress/talk";
 import { dailyMission as akademiaMission, type MissionStep as AkademiaStep } from "@/lib/akademia/mission";
 import type { ProgressState as AkademiaState } from "@/lib/akademia/progress/types";
 import { bookOfSession, suggestedBook } from "@/lib/books/progress";
-import { getBook } from "@/lib/curriculum/books";
-import { hasLesson } from "@/lib/curriculum/lessons";
 import { getSound } from "@/lib/curriculum/sounds";
 import { getTopic } from "@/lib/curriculum/vocab";
 import { recommendNext, recommendNextTopic, RULES } from "@/lib/progress/rules";
@@ -47,11 +47,9 @@ export type MissionStepView = {
 };
 
 export type Mission = {
-  /** Kroki obowiązkowe (1: Dźwięki, 2: mówienie, 3: Tabliczka). */
+  /** 1: Dźwięki, 2: mówienie, 3: Tabliczka, 4: dział Akademii. */
   steps: MissionStepView[];
-  /** Krok dla chętnych (druga sesja dźwięków) albo null. */
-  bonus: MissionStepView | null;
-  /** Oba kroki obowiązkowe zrobione dziś. */
+  /** Wszystkie kroki zrobione dziś. */
   done: boolean;
 };
 
@@ -78,6 +76,11 @@ function ligaSessionCounts(state: LigaState, session: SessionRecord): boolean {
   return tasks >= RULES.minScoredForStatus;
 }
 
+/** Zaliczone sesje Ligi od podanej chwili — kroki kolejnej lekcji (lib/extraLessons.ts). */
+export function countedSessions(state: LigaState, since: number): SessionRecord[] {
+  return state.sessions.filter((session) => session.endedTs > since && ligaSessionCounts(state, session));
+}
+
 /** Dzisiejsze sesje Ligi, które naprawdę coś zrobiły (dźwięki i słowa), od najnowszej. */
 function countedToday(state: LigaState, now: number): SessionRecord[] {
   return state.sessions
@@ -87,7 +90,7 @@ function countedToday(state: LigaState, now: number): SessionRecord[] {
 
 /**
  * Sesja, która zaliczyła krok 1: pierwsza dzisiejsza zaliczona sesja Ligi poza
- * książeczkami. Książeczka to „więcej czytania” (bonus), nie lekcja dnia.
+ * książeczkami. Książeczka to „więcej czytania” (kolejna lekcja), nie lekcja dnia.
  */
 function stepSessionOf(state: LigaState, now: number): SessionRecord | undefined {
   // Rozmowa to osobny krok misji (mówienie), nie lekcja dźwięków.
@@ -101,7 +104,7 @@ function soundsStep(state: LigaState, now: number): MissionStepView {
   const doneToday = stepSessionOf(state, now);
 
   // Zrobione dziś zostaje na liście z ✅ — pierwsza zaliczona sesja dnia (to
-  // ona odhaczyła krok; kolejne sesje dźwięków pokazuje bonus).
+  // ona odhaczyła krok; kolejne sesje dźwięków go nie zmieniają).
   if (doneToday) {
     if (trackOf(doneToday) === "vocab" && doneToday.soundId === "review") {
       return {
@@ -168,61 +171,12 @@ function soundsStep(state: LigaState, now: number): MissionStepView {
 }
 
 /**
- * Dla chętnych: więcej czytania — druga sesja dźwięków tego dnia.
- *  - krok 1 jeszcze niezrobiony: powtórka dźwięku, który dziecko już ćwiczyło
- *    i widziało najdawniej (inny niż dźwięk z kroku 1). Na samym początku
- *    nauki nie ma czego powtarzać — wtedy bonusu nie ma;
- *  - krok 1 zrobiony: nieprzeczytana książeczka na poziomie dziecka, a gdy
- *    takiej nie ma — to, co Liga poleca teraz (recommendNext), zwykle
- *    następny dźwięk, bo sesja przed chwilą przesunęła rekomendację;
- *  - zaliczony, gdy dziś jest sesja dźwięków INNA niż ta, która zaliczyła
- *    krok 1 (pierwsza sesja dnia). Sesja słów po kroku 1 bonusu nie zalicza —
- *    to nie jest czytanie.
+ * Więcej czytania po dzisiejszej lekcji dźwięków: nieprzeczytana książeczka na
+ * poziomie dziecka, a gdy takiej nie ma — to, co Liga poleca teraz
+ * (recommendNext), zwykle następny dźwięk. Null: wszystko opanowane.
  */
-function readingBonus(state: LigaState, step: MissionStepView, now: number): MissionStepView | null {
-  const today = countedToday(state, now);
-  const stepSession = stepSessionOf(state, now);
-  const extra = today.find((session) => session !== stepSession && trackOf(session) === "phonics");
-  if (extra) {
-    const bookId = bookOfSession(state, extra);
-    if (bookId) {
-      return {
-        emoji: "📖",
-        title: "Książeczka",
-        titleReading: getBook(bookId)?.titleEn ?? bookId,
-        subtitle: "Dźwięki · więcej czytania",
-        href: `/ksiazeczki/${bookId}`,
-        done: true,
-      };
-    }
-    return {
-      emoji: "📖",
-      title: "Dźwięk",
-      titleReading: getSound(extra.soundId)?.grapheme ?? extra.soundId,
-      subtitle: "Dźwięki · więcej czytania",
-      href: `/sesja/${extra.soundId}`,
-      done: true,
-    };
-  }
-
-  if (!step.done) {
-    const firstSound = step.href.startsWith("/sesja/") ? step.href.slice("/sesja/".length) : null;
-    const oldest = Object.values(state.sounds)
-      .filter((sound) => sound.soundId !== firstSound && sound.lastSeenTs !== null && hasLesson(sound.soundId))
-      .sort((a, b) => (a.lastSeenTs ?? 0) - (b.lastSeenTs ?? 0))[0];
-    const sound = oldest ? getSound(oldest.soundId) : undefined;
-    if (!oldest || !sound) return null;
-    return {
-      emoji: "📖",
-      title: "Powtórka",
-      titleReading: sound.grapheme,
-      subtitle: "Dźwięki · więcej czytania",
-      href: `/sesja/${oldest.soundId}`,
-      done: false,
-    };
-  }
-
-  // Krok 1 zrobiony: najpierw książeczka na poziomie dziecka, której jeszcze
+export function moreReading(state: LigaState, now: number): MissionStepView | null {
+  // Najpierw książeczka na poziomie dziecka, której jeszcze
   // nie doczytało — cała historyjka to lepsze „więcej czytania” niż druga
   // lekcja tego samego dnia. Gdy wszystkie odblokowane są przeczytane, wraca
   // drugi dźwięk.
@@ -266,8 +220,8 @@ function readingBonus(state: LigaState, step: MissionStepView, now: number): Mis
  * trzy odpowiedzi mówione dzisiaj: Rozmowa z bohaterem albo kwestie dziecka
  * w scenkach („Twoja kolej”).
  */
-function speakingStep(state: LigaState, now: number): MissionStepView {
-  const done = spokenToday(state, now) >= 3;
+export function speakingStep(state: LigaState, now: number): MissionStepView {
+  const done = spokenToday(state, now) >= SPOKEN_FOR_STEP;
   return {
     emoji: "🙋",
     title: "Rozmowa z bohaterem",
@@ -290,15 +244,16 @@ function fromAkademia(step: AkademiaStep): MissionStepView {
 export function combinedMission(liga: LigaState, akademia: AkademiaState, now = Date.now()): Mission {
   const akademiaSteps = akademiaMission(akademia, now);
   // mission.ts: najpierw lekcja (gdy jest), potem trening — oba z działu
-  // tabliczki; pierwszy z nich to krok 2.
+  // tabliczki; pierwszy z nich to krok 3, a krok 4 to dział poza tabliczką.
   const tables = akademiaSteps.find((step) => step.module === "tables");
 
   const sounds = soundsStep(liga, now);
   const steps = [sounds, speakingStep(liga, now)];
   if (tables) steps.push(fromAkademia(tables));
+  const department = akademiaSteps.find((step) => step.module !== "tables");
+  if (department) steps.push(fromAkademia(department));
   return {
     steps,
-    bonus: readingBonus(liga, sounds, now),
     done: steps.every((step) => step.done),
   };
 }
