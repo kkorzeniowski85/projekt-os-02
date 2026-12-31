@@ -1,5 +1,5 @@
 /**
- * ⏱️ Ile do pełnej godziny? (app/matematyka/do-pelnej) — prośba rodzica
+ * ⏱️ Minutes to the hour (zakładka w app/matematyka/zegar, components/akademia/MinutesToHour.tsx) — prośba rodzica
  * 2026-12-31: dziecko kręci kółkiem minut 31–59 i od razu widzi, ile zostaje
  * do 60, czyli ile minut „to” po angielsku („eleven minutes to four”).
  *

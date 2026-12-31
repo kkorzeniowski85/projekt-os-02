@@ -31,22 +31,8 @@ export default function MathsHubPage() {
           <span className="text-lg font-black leading-tight">Zegar po angielsku — ściąga</span>
           <span className="text-sm text-paper/65">
             Duży zegar: przesuń wskazówki palcem i zobacz, jak tę godzinę się mówi i pisze po angielsku (3:15, 3:15 pm,
-            15:15). Przykłady do stuknięcia.
-          </span>
-        </span>
-      </Link>
-      {/* Kółko minut 31–59: ile zostaje do pełnej godziny („minutes to”) — bez punktów. */}
-      <Link
-        href="/matematyka/do-pelnej/"
-        className="flex items-start gap-3 rounded-blob border border-hero-lime/40 bg-hero-lime/10 p-4 transition hover:bg-hero-lime/15 active:translate-y-0.5"
-      >
-        <span className="text-4xl" aria-hidden>
-          ⏱️
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-lg font-black leading-tight">Minutes to the hour</span>
-          <span className="text-sm text-paper/65">
-            Ile zostaje do pełnej godziny: kręć kółkiem minut i mów po angielsku „eleven minutes to four”.
+            15:15). Przykłady do stuknięcia. Druga zakładka: „Minutes to the hour” — kółko minut i ile zostaje do
+            pełnej godziny.
           </span>
         </span>
       </Link>

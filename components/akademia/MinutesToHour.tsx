@@ -1,22 +1,24 @@
 "use client";
 
 /**
- * ⏱️ Minutes to the hour — prośby rodzica (2026-12-31):
+ * ⏱️ Minutes to the hour — zakładka ściągi zegara (app/matematyka/zegar).
+ * Prośby rodzica (2026-12-31):
  *  - dziecko kręci pionowym kółkiem minut 31–59, a obok od razu widzi, ile
  *    zostaje do pełnej godziny (60 − minuty) i jak to powiedzieć po angielsku
  *    („eleven minutes to four” — nagranie ze ściągi zegara, clockGuide.ts);
  *  - podpowiedź dopiero po stuknięciu: doliczanie przez pełną dziesiątkę
  *    (49 → +1 → 50 → +10 → 60);
  *  - ekran PO ANGIELSKU, w poziomie (kółko | wynik | zegar) i z jak najmniejszą
- *    liczbą elementów — „żeby mniej się działo”.
+ *    liczbą elementów — „żeby mniej się działo”;
+ *  - miejsce: w dziale z zegarem, który można samemu ustawiać (zakładka).
  *
  * Bez punktów i zapisu wyników — do kręcenia i mówienia na głos.
  */
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { ClockFace } from "@/components/akademia/ClockFace";
 import { NumberWheel } from "@/components/akademia/NumberWheel";
-import { Card, PageHeader } from "@/components/akademia/ui";
+import { Card } from "@/components/akademia/ui";
 import { playText, unlockAudio } from "@/lib/akademia/audio";
 import { sayTime } from "@/lib/akademia/curriculum/clockGuide";
 import { MINUTES_FROM, MINUTES_TO, hintSteps, minutesLeft } from "@/lib/akademia/curriculum/minutesTo";
@@ -43,17 +45,19 @@ function ClockWithGap({ hour, minute, size }: { hour: number; minute: number; si
   );
 }
 
+/** Minuta na start — przykład z prośby rodzica: 49, zostaje 11. */
+const START_MINUTE = 49;
+
 const roundButton =
   "flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-xl font-black active:translate-y-0.5";
 
-export default function MinutesToHourPage() {
-  const [minute, setMinute] = useState(49);
+export function MinutesToHour() {
+  const [minute, setMinute] = useState(START_MINUTE);
   const [hour, setHour] = useState(3);
   const [hint, setHint] = useState(false);
   const left = minutesLeft(minute);
   const said = sayTime(hour, minute);
   const steps = hintSteps(minute);
-  const onWheel = useCallback((value: number) => setMinute(value), []);
 
   const say = () => {
     unlockAudio();
@@ -62,10 +66,8 @@ export default function MinutesToHourPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Minutes to the hour" subtitle="⏱️ Maths · telling the time" back="/matematyka/" />
-
       <Card className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-around">
-        <NumberWheel min={MINUTES_FROM} max={MINUTES_TO} initial={49} onChange={onWheel} label="Minutes" />
+        <NumberWheel min={MINUTES_FROM} max={MINUTES_TO} initial={START_MINUTE} onChange={setMinute} label="Minutes" />
 
         <div className="flex flex-col items-center gap-4 text-center">
           <p className="font-black tabular-nums" aria-live="polite">

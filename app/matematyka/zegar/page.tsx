@@ -13,9 +13,9 @@
  * 3:15, 3:15 pm, 15:15), polski tylko jako podpowiedź. Bez punktów.
  */
 
-import Link from "next/link";
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ClockFace } from "@/components/akademia/ClockFace";
+import { MinutesToHour } from "@/components/akademia/MinutesToHour";
 import { Card, PageHeader, ParentTip } from "@/components/akademia/ui";
 import { playText, unlockAudio } from "@/lib/akademia/audio";
 import {
@@ -182,7 +182,7 @@ function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => voi
   );
 }
 
-export default function ClockGuidePage() {
+function ClockGuide() {
   const [dayMinute, setDayMinute] = useState(dayMinuteOf(3, 30, true));
   const [sentence, setSentence] = useState<{ en: string; pl?: string } | null>(null);
   const { hour12, minute, pm } = timeOf(dayMinute);
@@ -198,8 +198,6 @@ export default function ClockGuidePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Zegar po angielsku" subtitle="🕒 Matematyka · jak powiedzieć i jak napisać godzinę" back="/matematyka/" />
-
       <Card className="flex flex-col items-center gap-6 lg:flex-row lg:items-start">
         <div className="flex flex-col items-center gap-3">
           <DraggableClock dayMinute={dayMinute} onChange={set} />
@@ -320,13 +318,6 @@ export default function ClockGuidePage() {
         </Card>
       ))}
 
-      <Link
-        href="/matematyka/do-pelnej/"
-        className="flex min-h-12 items-center gap-2 self-start rounded-full bg-hero-lime/15 px-5 text-base font-bold text-hero-lime active:translate-y-0.5"
-      >
-        ⏱️ Ćwicz „minutes to” na kółku: ile zostaje do pełnej godziny →
-      </Link>
-
       <ParentTip title="Jak ćwiczyć w domu (dla rodzica)">
         <p>
           Bawcie się na zmianę: Ty mówisz godzinę po angielsku („quarter to four”), dziecko ustawia wskazówki — i
@@ -335,6 +326,47 @@ export default function ClockGuidePage() {
           breakfast!”.
         </p>
       </ParentTip>
+    </div>
+  );
+}
+
+type Tab = "clock" | "minutes";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "clock", label: "🕒 Zegar" },
+  { id: "minutes", label: "⏱️ Minutes to the hour" },
+];
+
+/**
+ * Dwie zakładki: duży zegar do ustawiania i kółko minut „ile do pełnej
+ * godziny” (prośba rodzica 2026-12-31 — oba w dziale z zegarem). Adres z
+ * #minutes otwiera od razu drugą zakładkę.
+ */
+export default function ClockGuidePage() {
+  const [tab, setTab] = useState<Tab>("clock");
+  useEffect(() => {
+    if (window.location.hash === "#minutes") setTab("minutes");
+  }, []);
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Zegar po angielsku" subtitle="🕒 Matematyka · jak powiedzieć i jak napisać godzinę" back="/matematyka/" />
+      <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`min-h-12 rounded-full px-5 text-base font-bold transition ${
+              tab === item.id ? "bg-hero-gold text-night" : "bg-white/10 text-paper hover:bg-white/15"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{tab === "clock" ? <ClockGuide /> : <MinutesToHour />}</div>
     </div>
   );
 }

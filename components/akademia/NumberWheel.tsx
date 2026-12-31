@@ -54,16 +54,19 @@ export function NumberWheel({
     if (!el) return;
     targetRef.current = next;
     clearTimeout(targetTimer.current);
-    // Zapas na wypadek, gdyby przeglądarka nie doprowadziła przewijania do celu.
+    // Zapas na wypadek, gdyby przeglądarka nie doprowadziła przewijania do celu
+    // albo dziecko w tym czasie samo zakręciło: bierzemy liczbę, która stoi na środku.
     targetTimer.current = setTimeout(() => {
       targetRef.current = null;
+      choose(Math.round(el.scrollTop / ITEM));
     }, 700);
     el.scrollTo({ top: next * ITEM, behavior: smooth ? "smooth" : "auto" });
-  }, []);
+  }, [choose]);
 
   // Start: liczba początkowa od razu na środku.
   useEffect(() => {
     scrollToIndex(initial - min, false);
+    return () => clearTimeout(targetTimer.current);
     // Tylko raz — dalej wartość zmienia kółko.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
