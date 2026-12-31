@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Andika } from "next/font/google";
 import { ProgressProvider as LigaProgressProvider } from "@/lib/progress/store";
 import { ProgressProvider as AkademiaProgressProvider } from "@/lib/akademia/progress/store";
+import { KeepAwake } from "@/components/KeepAwake";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { SyncBridge } from "@/components/SyncBridge";
 import { UsageTracker } from "@/components/UsageTracker";
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AkademiaProgressProvider>
             <SyncBridge />
             <UsageTracker />
+            <KeepAwake />
             <main className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-8">{children}</main>
           </AkademiaProgressProvider>
         </LigaProgressProvider>
