@@ -633,9 +633,13 @@ export function playFeedbackTone(kind: "good" | "try-again"): void {
   if (!context) return;
   if (context.state === "suspended") void context.resume();
   if (kind === "try-again" && readSettings().funnyError) {
-    playFart(context);
+    playFart(context, () => simpleTone(context, kind));
     return;
   }
+  simpleTone(context, kind);
+}
+
+function simpleTone(context: AudioContext, kind: "good" | "try-again"): void {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   oscillator.type = "sine";

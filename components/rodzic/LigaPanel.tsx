@@ -31,6 +31,7 @@ import {
   wordClipPath,
   type VoiceStatus,
 } from "@/lib/audio";
+import { prepareFarts } from "@/lib/errorSound";
 import { PhonemeRecorder } from "@/components/PhonemeRecorder";
 import { bookOfSession, bookReads, bookUnlocked } from "@/lib/books/progress";
 import { BOOKS, getBook } from "@/lib/curriculum/books";
@@ -560,7 +561,10 @@ export function LigaPanel() {
               type="checkbox"
               className="h-6 w-6 accent-hero-gold"
               checked={settings.funnyError}
-              onChange={(event) => writeSettings({ funnyError: event.target.checked })}
+              onChange={(event) => {
+                writeSettings({ funnyError: event.target.checked });
+                if (event.target.checked) prepareFarts();
+              }}
             />
             💨 Pierdnięcie przy błędzie
           </label>

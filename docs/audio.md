@@ -170,6 +170,15 @@ melodia, bez praw autorskich). Żeby podłożyć własną muzykę, wrzuć plik
 go automatycznie zamiast syntezy. Krótki utwór (2-5 s) sprawdzi się najlepiej,
 bo gra przy każdym ukończeniu sesji.
 
+## Śmieszny dźwięk przy błędzie
+
+`public/audio/fart/1.mp3` … `4.mp3` (1,2–1,9 s, mono) — nagrania własne rodzica
+(2026-12-31), bez cudzych praw, więc bez podpisu. Każde w całości, NIE dzielić
+na krótsze (prośba rodzica); ucięta tylko cisza na końcach, odcięte tony poniżej
+90 Hz, głośność wyrównana do lektora.
+
+Nowe nagranie: kolejny numer w tym katalogu i `CLIPS` w `lib/errorSound.ts`.
+
 ## Generowanie nagrań
 
 ```bash
