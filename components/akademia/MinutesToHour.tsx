@@ -10,6 +10,9 @@
  *    (49 → +1 → 50 → +10 → 60);
  *  - ekran PO ANGIELSKU, w poziomie (kółko | wynik | zegar) i z jak najmniejszą
  *    liczbą elementów — „żeby mniej się działo”;
+ *  - całość mieści się na tablecie bez przewijania, także z podpowiedzią:
+ *    podpowiedź otwiera się W MIEJSCU przycisku „Hint” (stałe miejsce w środkowej
+ *    kolumnie), więc karta nie rośnie i nic nie skacze;
  *  - miejsce: w dziale z zegarem, który można samemu ustawiać (zakładka).
  *
  * Bez punktów i zapisu wyników — do kręcenia i mówienia na głos.
@@ -45,6 +48,29 @@ function ClockWithGap({ hour, minute, size }: { hour: number; minute: number; si
   );
 }
 
+/** Doliczanie przez pełną dziesiątkę: 49 → +1 → 50 → +10 → 60, czyli 1 + 10 = 11. */
+function Hint({ minute }: { minute: number }) {
+  const steps = hintSteps(minute);
+  const box = "rounded-xl px-3 py-1";
+  return (
+    <>
+      <span className="flex items-center justify-center gap-1.5 text-2xl font-black tabular-nums">
+        <span className={`bg-white/15 ${box}`}>{minute}</span>
+        {steps.map((step) => (
+          <span key={step.to} className="flex items-center gap-1.5">
+            <span className="text-base whitespace-nowrap text-hero-lime">+{step.add} →</span>
+            <span className={`${box} ${step.to === 60 ? "bg-hero-gold text-night" : "bg-white/15"}`}>{step.to}</span>
+          </span>
+        ))}
+      </span>
+      <span className="text-xl font-black tabular-nums">
+        {steps.length > 1 ? `${steps.map((step) => step.add).join(" + ")} = ` : ""}
+        <span className="text-hero-gold">{minutesLeft(minute)}</span>
+      </span>
+    </>
+  );
+}
+
 /** Minuta na start — przykład z prośby rodzica: 49, zostaje 11. */
 const START_MINUTE = 49;
 
@@ -57,7 +83,6 @@ export function MinutesToHour() {
   const [hint, setHint] = useState(false);
   const left = minutesLeft(minute);
   const said = sayTime(hour, minute);
-  const steps = hintSteps(minute);
 
   const say = () => {
     unlockAudio();
@@ -65,80 +90,63 @@ export function MinutesToHour() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-around">
-        <NumberWheel min={MINUTES_FROM} max={MINUTES_TO} initial={START_MINUTE} onChange={setMinute} label="Minutes" />
+    <Card className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-around sm:gap-4 sm:p-4">
+      <NumberWheel min={MINUTES_FROM} max={MINUTES_TO} initial={START_MINUTE} onChange={setMinute} label="Minutes" />
 
-        <div className="flex flex-col items-center gap-4 text-center">
-          <p className="font-black tabular-nums" aria-live="polite">
-            <span className="block text-8xl leading-none text-hero-gold">{left}</span>
-            <span className="text-xl text-paper/80">{left === 1 ? "minute" : "minutes"} to go</span>
-          </p>
-          <button
-            type="button"
-            onClick={say}
-            className="flex min-h-16 items-center gap-3 rounded-blob bg-hero-gold px-6 py-4 text-2xl font-bold text-night shadow-[0_6px_0_#c99a1f] transition active:translate-y-1 active:shadow-none sm:text-3xl"
-          >
-            <span aria-hidden>🔊</span>
-            <span className="font-reading">{said}</span>
-          </button>
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          <ClockWithGap hour={hour} minute={minute} size={170} />
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setHour((h) => (h === 1 ? 12 : h - 1))}
-              className={roundButton}
-              aria-label="One hour back"
-            >
-              ◀
-            </button>
-            <span className="min-w-20 text-center text-3xl font-black tabular-nums">
-              {hour}:{minute}
-            </span>
-            <button
-              type="button"
-              onClick={() => setHour((h) => (h === 12 ? 1 : h + 1))}
-              className={roundButton}
-              aria-label="One hour on"
-            >
-              ▶
-            </button>
-          </div>
-        </div>
-      </Card>
-
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+        <p className="font-black tabular-nums" aria-live="polite">
+          <span className="block text-8xl leading-none text-hero-gold">{left}</span>
+          <span className="text-xl text-paper/80">{left === 1 ? "minute" : "minutes"} to go</span>
+        </p>
         <button
           type="button"
-          onClick={() => setHint((open) => !open)}
-          aria-expanded={hint}
-          className="min-h-12 rounded-full bg-white/10 px-6 text-lg font-bold transition active:translate-y-0.5"
+          onClick={say}
+          className="flex min-h-16 items-center gap-3 rounded-blob bg-hero-gold px-6 py-3 text-2xl font-bold text-night shadow-[0_6px_0_#c99a1f] transition active:translate-y-1 active:shadow-none lg:text-3xl"
         >
-          {hint ? "Hide hint" : "💡 Hint"}
+          <span aria-hidden>🔊</span>
+          <span className="font-reading">{said}</span>
         </button>
-        {hint && (
-          <Card className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex flex-wrap items-center justify-center gap-2 text-2xl font-black tabular-nums">
-              <span className="rounded-2xl bg-white/15 px-4 py-2">{minute}</span>
-              {steps.map((s) => (
-                <span key={s.to} className="flex items-center gap-2">
-                  <span className="text-lg text-hero-lime">→ +{s.add} →</span>
-                  <span className={`rounded-2xl px-4 py-2 ${s.to === 60 ? "bg-hero-gold text-night" : "bg-white/15"}`}>
-                    {s.to}
-                  </span>
-                </span>
-              ))}
-            </div>
-            <p className="text-2xl font-black tabular-nums">
-              {steps.length > 1 ? `${steps.map((s) => s.add).join(" + ")} = ` : ""}
-              <span className="text-hero-gold">{left}</span>
-            </p>
-          </Card>
-        )}
+        {/* Podpowiedź zamiast przycisku, w tym samym miejscu: stuknięcie ją chowa. */}
+        <div className="flex min-h-24 items-center">
+          <button
+            type="button"
+            onClick={() => setHint((open) => !open)}
+            aria-expanded={hint}
+            className={`transition active:translate-y-0.5 ${
+              hint
+                ? "animate-pop-in flex flex-col items-center gap-1 rounded-2xl bg-white/5 px-3 py-2"
+                : "min-h-12 rounded-full bg-white/10 px-6 text-lg font-bold"
+            }`}
+          >
+            {hint ? <Hint minute={minute} /> : "💡 Hint"}
+          </button>
+        </div>
       </div>
-    </div>
+
+      <div className="flex flex-col items-center gap-2">
+        <ClockWithGap hour={hour} minute={minute} size={170} />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHour((h) => (h === 1 ? 12 : h - 1))}
+            className={roundButton}
+            aria-label="One hour back"
+          >
+            ◀
+          </button>
+          <span className="min-w-20 text-center text-3xl font-black tabular-nums">
+            {hour}:{minute}
+          </span>
+          <button
+            type="button"
+            onClick={() => setHour((h) => (h === 12 ? 1 : h + 1))}
+            className={roundButton}
+            aria-label="One hour on"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+    </Card>
   );
 }

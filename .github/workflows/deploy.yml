@@ -61,7 +61,22 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.proba1.outputs.page_url || steps.proba2.outputs.page_url || steps.proba3.outputs.page_url }}
+    # Pages potrafią jeszcze kilkanaście minut „kończyć” poprzednią publikację
+    # i odrzucają wtedy nową („in progress deployment”, projekt-os-02,
+    # 2026-12-31). Dlatego do trzech prób z przerwą zamiast porażki.
     steps:
-      - id: deployment
+      - id: proba1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.proba1.outcome == 'failure'
+        run: sleep 240
+      - id: proba2
+        if: steps.proba1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.proba2.outcome == 'failure'
+        run: sleep 420
+      - id: proba3
+        if: steps.proba2.outcome == 'failure'
         uses: actions/deploy-pages@v4

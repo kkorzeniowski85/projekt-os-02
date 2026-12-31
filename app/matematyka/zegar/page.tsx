@@ -13,6 +13,7 @@
  * 3:15, 3:15 pm, 15:15), polski tylko jako podpowiedź. Bez punktów.
  */
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ClockFace } from "@/components/akademia/ClockFace";
 import { MinutesToHour } from "@/components/akademia/MinutesToHour";
@@ -338,8 +339,10 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /**
+ * Dział „Zegar” w Akademii (własny kafelek na ekranie głównym — prośba
+ * rodzica 2026-12-31; wcześniej na dole Matematyki, gdzie nie było go widać).
  * Dwie zakładki: duży zegar do ustawiania i kółko minut „ile do pełnej
- * godziny” (prośba rodzica 2026-12-31 — oba w dziale z zegarem). Adres z
+ * godziny”, obok wejście w ćwiczenie z punktami (temat „time”). Adres z
  * #minutes otwiera od razu drugą zakładkę.
  */
 export default function ClockGuidePage() {
@@ -348,23 +351,32 @@ export default function ClockGuidePage() {
     if (window.location.hash === "#minutes") setTab("minutes");
   }, []);
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="Zegar po angielsku" subtitle="🕒 Matematyka · jak powiedzieć i jak napisać godzinę" back="/matematyka/" />
-      <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={`min-h-12 rounded-full px-5 text-base font-bold transition ${
-              tab === item.id ? "bg-hero-gold text-night" : "bg-white/10 text-paper hover:bg-white/15"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
+    // Niski ekran (tablet w poziomie z paskiem Chrome): mniejsze odstępy, żeby całość się mieściła.
+    <div className="flex flex-col gap-5 [@media(max-height:700px)]:-my-4 [@media(max-height:700px)]:gap-3">
+      <PageHeader title="Zegar po angielsku" subtitle="🕒 Akademia · jak powiedzieć i jak napisać godzinę" />
+      <div className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Zegar" className="flex flex-wrap gap-2">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className={`min-h-12 rounded-full px-5 text-base font-bold transition ${
+                tab === item.id ? "bg-hero-gold text-night" : "bg-white/10 text-paper hover:bg-white/15"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Link
+          href="/matematyka/time/"
+          className="flex min-h-12 items-center rounded-full border border-hero-cyan/50 bg-hero-cyan/15 px-5 text-base font-bold transition hover:bg-hero-cyan/25"
+        >
+          🎯 Ćwiczenie ▸
+        </Link>
       </div>
       <div role="tabpanel">{tab === "clock" ? <ClockGuide /> : <MinutesToHour />}</div>
     </div>

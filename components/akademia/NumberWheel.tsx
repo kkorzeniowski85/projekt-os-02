@@ -12,7 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const ITEM = 64;
-const VISIBLE = 5;
+/** Trzy liczby naraz: wybrana i sąsiednie — kółko mieści się na tablecie bez przewijania strony. */
+const VISIBLE = 3;
 const PAD = ((VISIBLE - 1) / 2) * ITEM;
 
 export function NumberWheel({
@@ -123,8 +124,8 @@ export function NumberWheel({
           style={{
             paddingTop: PAD,
             paddingBottom: PAD,
-            maskImage: "linear-gradient(to bottom, transparent, black 30%, black 70%, transparent)",
-            WebkitMaskImage: "linear-gradient(to bottom, transparent, black 30%, black 70%, transparent)",
+            maskImage: "linear-gradient(to bottom, transparent, black 25%, black 75%, transparent)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent, black 25%, black 75%, transparent)",
           }}
         >
           {Array.from({ length: count }, (_, i) => {

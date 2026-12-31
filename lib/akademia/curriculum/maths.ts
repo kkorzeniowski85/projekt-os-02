@@ -1508,6 +1508,12 @@ export const MATHS_TOPICS: MathsTopic[] = [
   },
 ];
 
+/** Ćwiczenie z zegarem — wchodzi się w nie z działu „Zegar”, nie z listy Matematyki. */
+export const CLOCK_TOPIC_ID = "time";
+
+/** Tematy na liście Matematyki. Misja dnia i panel rodzica liczą wszystkie (MATHS_TOPICS). */
+export const MATHS_LIST_TOPICS: MathsTopic[] = MATHS_TOPICS.filter((topic) => topic.id !== CLOCK_TOPIC_ID);
+
 export function getMathsTopic(id: string): MathsTopic | undefined {
   return MATHS_TOPICS.find((topic) => topic.id === id);
 }

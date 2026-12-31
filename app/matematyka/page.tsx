@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { PageHeader, ParentTip } from "@/components/akademia/ui";
 import { UnitList } from "@/components/akademia/UnitList";
-import { MATHS_TOPICS } from "@/lib/akademia/curriculum/maths";
+import { MATHS_LIST_TOPICS } from "@/lib/akademia/curriculum/maths";
 
 export default function MathsHubPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Matematyka po angielsku" subtitle="SPARK · liczby, słowa działań, zegar, jednostki, zapis" />
+      <PageHeader title="Matematyka po angielsku" subtitle="SPARK · liczby, słowa działań, jednostki, zapis" />
       <UnitList
         module="maths"
-        units={MATHS_TOPICS.map((topic) => ({
+        units={MATHS_LIST_TOPICS.map((topic) => ({
           id: topic.id,
           href: `/matematyka/${topic.id}/`,
           emoji: topic.emoji,
@@ -19,23 +19,6 @@ export default function MathsHubPage() {
           subtitle: topic.goalPl,
         }))}
       />
-      {/* Ściąga zegara: duży zegar przestawiany palcem — bez punktów, osobny kafelek. */}
-      <Link
-        href="/matematyka/zegar/"
-        className="flex items-start gap-3 rounded-blob border border-hero-cyan/40 bg-hero-cyan/10 p-4 transition hover:bg-hero-cyan/15 active:translate-y-0.5"
-      >
-        <span className="text-4xl" aria-hidden>
-          🕒
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-lg font-black leading-tight">Zegar po angielsku — ściąga</span>
-          <span className="text-sm text-paper/65">
-            Duży zegar: przesuń wskazówki palcem i zobacz, jak tę godzinę się mówi i pisze po angielsku (3:15, 3:15 pm,
-            15:15). Przykłady do stuknięcia. Druga zakładka: „Minutes to the hour” — kółko minut i ile zostaje do
-            pełnej godziny.
-          </span>
-        </span>
-      </Link>
       {/* Zakładka bez ćwiczeń i punktów — dlatego osobny kafelek, nie temat z listy. */}
       <Link
         href="/matematyka/zeszyt/"

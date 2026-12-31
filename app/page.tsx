@@ -4,7 +4,7 @@
  * Ekran główny — "baza drużyny".
  *
  * Kolejność: misja na dziś (2 kroki + 1 dla chętnych, lib/dailyMission.ts),
- * potem MENU DZIAŁÓW: osiem jednakowych kafelków w dwóch grupach (Dźwięki i
+ * potem MENU DZIAŁÓW: jednakowe kafelki w dwóch grupach (Dźwięki i
  * słowa / Akademia), potem drużyna i tempo głosu.
  *
  * Do 2026-11-22 każdy dział wyglądał tu inaczej i leżał gdzie indziej (mapa
@@ -15,7 +15,7 @@
  * główny mieści się teraz na jednym ekranie tabletu.
  *
  * Układ wg roli urządzenia: telefon — kafelki w 2 kolumnach, „szybka misja";
- * tablet — 4 kolumny; komputer — dodatkowa kolumna dla rodzica.
+ * tablet — cała grupa w 1–2 równych rzędach; komputer — dodatkowa kolumna dla rodzica.
  *
  * Celowo bez odliczania do szkoły i bez dat — prośba rodzica: ekran dziecka
  * nie przypomina o przeprowadzce. Plan z datami jest w panelu rodzica.
@@ -28,7 +28,7 @@ import { HeroAvatar } from "@/components/HeroAvatar";
 import { BigButton, Card } from "@/components/ui";
 import { VoiceSpeedControl } from "@/components/VoiceSpeedControl";
 import { CLASSROOM_UNITS } from "@/lib/akademia/curriculum/classroom";
-import { MATHS_TOPICS } from "@/lib/akademia/curriculum/maths";
+import { MATHS_LIST_TOPICS } from "@/lib/akademia/curriculum/maths";
 import { READING_TEXTS } from "@/lib/akademia/curriculum/reading";
 import { useProgress as useAkademiaProgress } from "@/lib/akademia/progress/store";
 import {
@@ -115,7 +115,7 @@ export default function HomePage() {
 
   const summary = tablesSummary(akademia.facts);
   const lastMock = akademia.mocks[akademia.mocks.length - 1];
-  const mathsDone = masteredIn(akademia, "maths", MATHS_TOPICS.map((t) => t.id));
+  const mathsDone = masteredIn(akademia, "maths", MATHS_LIST_TOPICS.map((t) => t.id));
   const readingDone = masteredIn(akademia, "reading", READING_TEXTS.map((t) => t.id));
   const tasksDone = masteredIn(akademia, "tasks", CLASSROOM_UNITS.map((u) => u.id));
 
@@ -190,9 +190,16 @@ export default function HomePage() {
       href: "/matematyka/",
       icon: "🧮",
       title: "Matematyka",
-      detail: of(mathsDone, MATHS_TOPICS.length, "opanowane", akademiaReady),
+      detail: of(mathsDone, MATHS_LIST_TOPICS.length, "opanowane", akademiaReady),
       accent: "gold",
-      progress: mathsDone / MATHS_TOPICS.length,
+      progress: mathsDone / MATHS_LIST_TOPICS.length,
+    },
+    {
+      href: "/matematyka/zegar/",
+      icon: "🕒",
+      title: "Zegar",
+      detail: "ustawiaj i mów",
+      accent: "violet",
     },
     {
       href: "/czytanie/",
@@ -366,7 +373,7 @@ export default function HomePage() {
           id="dzial-akademia"
           emoji="🎒"
           title="Akademia"
-          subtitle="szkoła po angielsku: liczenie, czytanie, polecenia"
+          subtitle="szkoła po angielsku: liczenie, zegar, czytanie, polecenia"
           tiles={akademiaTiles}
         />
 
@@ -495,8 +502,13 @@ function TileGroup({
           <p className="text-sm text-paper/60">{subtitle}</p>
         </div>
       </div>
-      {/* 6 kafelków: 3 w rzędzie (2 równe rzędy); 4 kafelki: 4 w rzędzie. */}
-      <div className={`grid grid-cols-2 gap-3 ${tiles.length % 3 === 0 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+      {/* 6 kafelków: 3 w rzędzie (2 równe rzędy); 5 kafelków: 5 w rzędzie, a na
+          telefonie (2 kolumny) ostatni zajmuje cały rząd — bez dziury obok. */}
+      <div
+        className={`grid grid-cols-2 gap-3 ${
+          tiles.length % 3 === 0 ? "sm:grid-cols-3" : "max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-5"
+        }`}
+      >
         {tiles.map((tile) => (
           <MenuTile key={tile.href} tile={tile} />
         ))}
@@ -505,14 +517,14 @@ function TileGroup({
   );
 }
 
-/** Kafelek działu — ten sam wzór dla wszystkich ośmiu: ikona, nazwa, postęp. */
+/** Kafelek działu — ten sam wzór dla wszystkich: ikona, nazwa, postęp. */
 function MenuTile({ tile }: { tile: Tile }) {
   const tone = ACCENT[tile.accent];
   const percent = Math.round(Math.min(1, Math.max(0, tile.progress ?? 0)) * 100);
   return (
     <Link
       href={tile.href}
-      className="flex min-h-40 flex-col items-center gap-2 rounded-blob border border-white/10 bg-white/5 p-4 text-center shadow-[0_6px_0_rgba(0,0,0,0.25)] transition hover:bg-white/10 active:translate-y-1 active:shadow-none"
+      className="flex min-h-40 flex-col items-center gap-2 rounded-blob border border-white/10 bg-white/5 px-2 py-4 text-center shadow-[0_6px_0_rgba(0,0,0,0.25)] transition hover:bg-white/10 active:translate-y-1 active:shadow-none"
     >
       <TileIcon className={tone.icon}>{tile.icon}</TileIcon>
       <span className="text-lg leading-tight font-black">{tile.title}</span>

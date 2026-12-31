@@ -2,7 +2,7 @@
 
 import { CalcRangePicker } from "@/components/akademia/CalcRangePicker";
 import { SessionRunner } from "@/components/akademia/session/SessionRunner";
-import { getMathsTopic } from "@/lib/akademia/curriculum/maths";
+import { CLOCK_TOPIC_ID, getMathsTopic } from "@/lib/akademia/curriculum/maths";
 import { useProgress } from "@/lib/akademia/progress/store";
 import { recentlyCorrect } from "@/lib/akademia/session/exercise";
 import { readSettings } from "@/lib/settings";
@@ -21,8 +21,8 @@ export function MathsSession({ topicId }: { topicId: string }) {
       goalPl={topic.goalPl}
       parentIntroPl={topic.parentIntroPl}
       startNotePl="Każde zdanie da się odsłuchać — czytanie po angielsku nie jest tu warunkiem."
-      exitHref="/matematyka/"
-      exitLabel="Inne tematy"
+      exitHref={topic.id === CLOCK_TOPIC_ID ? "/matematyka/zegar/" : "/matematyka/"}
+      exitLabel={topic.id === CLOCK_TOPIC_ID ? "Zegar" : "Inne tematy"}
       introExtra={topic.rangePicker ? <CalcRangePicker /> : undefined}
       // Zakres i ostatnie odpowiedzi czytane przy KAŻDYM starcie (także
       // „Jeszcze raz”): zmiana zakresu działa od razu, a zadania dobrze
