@@ -77,8 +77,8 @@ npm --prefix angielski run audit:akademia
 - **Tryb „z rodzicem" i „sam"** — w trybie wspólnym rodzic widzi wskazówki i to
   on ocenia czytanie na głos.
 - **Scenka zwycięstwa** na koniec sesji: fajerwerki i confetti, gwiazdki
-  wpadające z dzwoneczkami, fanfara (własną muzykę można podłożyć jako
-  `public/audio/celebration.mp3` — patrz [docs/audio.md](docs/audio.md)).
+  wpadające z dzwoneczkami, muzyka inna na 1, 2 i 3 gwiazdki
+  (patrz [docs/audio.md](docs/audio.md)).
 - **Śledzenie postępu** (localStorage): status każdego dźwięku, log prób z
   czasami reakcji, historia sesji.
 - **Automatyczna adaptacja**: proste progi decydują, czy powtórzyć dźwięk, czy

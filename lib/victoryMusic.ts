@@ -1,6 +1,19 @@
 /**
- * Hymn na trzy gwiazdki — grany syntezą (WebAudio), gdy nie ma nagrania
- * public/audio/victory/three-stars.mp3 (scripts/generate-music.mjs, ElevenLabs).
+ * Muzyka na koniec sesji — inna na jedną, dwie i trzy gwiazdki (prośba rodzica
+ * 2026-12-31). Nagrania rodzic wygenerował w ElevenLabs Music; skąd są i jak
+ * przygotowane: docs/audio.md, „Muzyka zwycięstwa”. Wspólne dla Dźwięków
+ * i Akademii (playVictoryFanfare w obu modułach audio).
+ */
+const VICTORY_CLIPS = ["one-star", "two-stars", "three-stars"];
+
+export function victoryClip(stars: number): string {
+  const index = Math.min(Math.max(Math.round(stars), 1), VICTORY_CLIPS.length) - 1;
+  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/audio/victory/${VICTORY_CLIPS[index]}.mp3`;
+}
+
+/**
+ * Hymn na trzy gwiazdki — grany syntezą (WebAudio), gdy nagrania nie ma albo
+ * nie da się go odtworzyć.
  *
  * Melodia jest ORYGINALNA, napisana dla tej aplikacji (2026-11-22). Stylistyka
  * kina bohaterskiego — fanfara blachy nad pędzącymi smyczkami, kotły, werbel,

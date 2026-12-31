@@ -162,13 +162,14 @@ pokazuje pełną listę brakujących plików.
 Przy materiałach RWI/Oxford Owl sprawdź warunki licencji, zanim wrzucisz pliki
 do aplikacji — nawet prywatnej.
 
-## Muzyka zwycięstwa (opcjonalnie)
+## Muzyka zwycięstwa
 
-Na koniec sesji gra krótka fanfara syntezowana w przeglądarce (oryginalna
-melodia, bez praw autorskich). Żeby podłożyć własną muzykę, wrzuć plik
-`public/audio/celebration.mp3` (albo `.webm`/`.m4a`/`.wav`) — aplikacja użyje
-go automatycznie zamiast syntezy. Krótki utwór (2-5 s) sprawdzi się najlepiej,
-bo gra przy każdym ukończeniu sesji.
+Na koniec sesji gra `public/audio/victory/one-star.mp3`, `two-stars.mp3` albo
+`three-stars.mp3` — zależnie od gwiazdek (3 od 90% dobrze, 2 od 70%). Utwory
+wygenerował rodzic w ElevenLabs Music (2026-12-31, opisy bez nazw filmów
+i kompozytorów). Przygotowanie: ucięta cisza na końcach, głośność −20 / −19 /
+−18 LUFS (lektor ma ok. −20,6), MP3 160 kb/s bez metadanych. Podmiana: plik
+o tej samej nazwie. Gdy nagranie nie zagra, gra synteza (`lib/victoryMusic.ts`).
 
 ## Śmieszny dźwięk przy błędzie
 

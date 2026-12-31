@@ -22,7 +22,7 @@ import { audioSlug } from "./curriculum/slug";
 import type { Sound } from "./session/exercise";
 import { readSettings, subscribeSettings } from "../settings";
 import { afterErrorSound, playFart } from "../errorSound";
-import { scheduleHeroAnthem } from "../victoryMusic";
+import { scheduleHeroAnthem, victoryClip } from "../victoryMusic";
 
 export type PlaybackSource = "clip" | "tts" | "unavailable";
 export type PlaybackResult = { source: PlaybackSource };
@@ -675,37 +675,38 @@ export function playStarDing(index: number): void {
 }
 
 let stopVictory: (() => void) | null = null;
-/** Muzyka na trzy gwiazdki — wspólna z Ligą (poza katalogiem nagrań Akademii). */
-const THREE_STARS_CLIP = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/audio/victory/three-stars.mp3`;
+/** Rośnie przy każdym uciszeniu — muzyka, która jeszcze się wczytuje, już nie ruszy. */
+let victoryTurn = 0;
 
 export function stopVictoryFanfare(): void {
+  victoryTurn += 1;
   stopVictory?.();
   stopVictory = null;
 }
 
 /**
- * Krótka fanfara zwycięstwa (~4 s). Melodia w całości oryginalna — żadnych
- * fraz z istniejącej muzyki filmowej. Krótsza niż w Lidze: w Akademii sesje są
- * krótsze i częstsze (codzienny trening tabliczki), a dziesięć sekund muzyki
- * po pięciominutowym treningu szybko by zmęczyło.
- *
- * Wyjątek — trzy gwiazdki (prośba rodzica 2026-11-22): ta sama duża muzyka co
- * w Lidze: nagranie public/audio/victory/three-stars.mp3, a bez niego hymn z
- * lib/victoryMusic.ts. Stuknięcie „dalej” ucisza ją jak zawsze.
+ * Muzyka na koniec sesji — te same trzy nagrania co w Dźwiękach, inne na jedną,
+ * dwie i trzy gwiazdki (lib/victoryMusic.ts → victoryClip). Stuknięcie „dalej”
+ * ją ucisza. Gdy nagranie nie zagra: hymn syntezowany na trzy gwiazdki, a na
+ * jedną i dwie krótka fanfara poniżej (~4 s, melodia w całości oryginalna).
  */
 export async function playVictoryFanfare(stars = 2): Promise<void> {
   stopVictoryFanfare();
-  if (stars >= 3 && (await clipExists(THREE_STARS_CLIP))) {
-    const status = await playUrl(THREE_STARS_CLIP, false, false);
-    if (status === "ok") {
-      stopVictory = () => {
-        const audio = getSharedAudio();
-        audio.pause();
-        audio.currentTime = 0;
-      };
-      return;
-    }
-    if (status === "interrupted") return;
+  const turn = victoryTurn;
+  const clip = victoryClip(stars);
+  const exists = await clipExists(clip);
+  if (turn !== victoryTurn) return;
+  if (exists) {
+    const playing = playUrl(clip, false, false);
+    const token = playToken;
+    // Od razu, nie dopiero gdy plik ruszy: wyjście z ekranu w trakcie wczytywania
+    // też ma uciszyć muzykę. Cudzego nagrania (stukniętego po niej) nie rusza.
+    stopVictory = () => {
+      if (token === playToken) interrupt();
+    };
+    const status = await playing;
+    if (turn !== victoryTurn || status === "ok" || status === "interrupted") return;
+    stopVictory = null;
   }
   const context = getToneContext();
   if (!context) return;
@@ -715,6 +716,7 @@ export async function playVictoryFanfare(stars = 2): Promise<void> {
     } catch {
       return;
     }
+    if (turn !== victoryTurn) return;
   }
   if (stars >= 3) {
     stopVictory = scheduleHeroAnthem(context, context.destination);

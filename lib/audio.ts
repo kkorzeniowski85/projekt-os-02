@@ -20,7 +20,7 @@
 
 import { audioSlug } from "./curriculum/vocab";
 import { afterErrorSound, playFart } from "./errorSound";
-import { scheduleHeroAnthem } from "./victoryMusic";
+import { scheduleHeroAnthem, victoryClip } from "./victoryMusic";
 import { getRecordingUrl } from "./recordings";
 import { readSettings, subscribeSettings } from "./settings";
 import { VOICES, type Voice } from "./voices";
@@ -944,46 +944,45 @@ function scheduleTimpani(
 
 /** Zatrzymanie muzyki — gdy dziecko klika dalej, nie ma grać w tle. */
 let stopVictory: (() => void) | null = null;
+/** Rośnie przy każdym uciszeniu — muzyka, która jeszcze się wczytuje, już nie ruszy. */
+let victoryTurn = 0;
 
 export function stopVictoryFanfare(): void {
+  victoryTurn += 1;
   stopVictory?.();
   stopVictory = null;
 }
 
 /**
- * Hymn zwycięzcy na koniec sesji — około 10 sekund.
+ * Muzyka na koniec sesji (do 15 sekund): osobne nagranie na jedną, dwie i trzy
+ * gwiazdki (lib/victoryMusic.ts → victoryClip). Stuknięcie „dalej” ją ucisza.
  *
- * Melodia jest w CAŁOŚCI ORYGINALNA, skomponowana na potrzeby tej aplikacji.
+ * Gdy nagranie nie zagra, zostaje synteza: hymn z lib/victoryMusic.ts na trzy
+ * gwiazdki, a na jedną i dwie fanfara poniżej. Fanfara jest w CAŁOŚCI
+ * ORYGINALNA, skomponowana na potrzeby tej aplikacji.
  * Utrzymana w stylistyce kina superbohaterskiego (fanfara instrumentów dętych,
  * kotły, wznoszący temat, wielki akord finałowy), ale nie zawiera ani jednej
  * frazy z istniejących ścieżek filmowych — te są chronione prawem autorskim.
- *
- * Rodzic może podłożyć własną muzykę: plik public/audio/celebration.mp3
- * (albo .webm/.m4a/.wav) wygrywa z syntezą.
- *
- * Trzy gwiazdki mają osobną, większą muzykę (prośba rodzica 2026-11-22):
- * nagranie public/audio/victory/three-stars.mp3 (scripts/generate-music.mjs),
- * a gdy go nie ma — hymn z lib/victoryMusic.ts. Jedna i dwie gwiazdki grają
- * dawną fanfarę, żeby trzy naprawdę się wyróżniały.
  */
 export async function playVictoryFanfare(stars = 2): Promise<void> {
   stopVictoryFanfare();
+  const turn = victoryTurn;
 
-  const clip =
-    (await findClip(`${CLIP_BASE}/celebration`)) ??
-    (stars >= 3 ? await findClip(`${CLIP_BASE}/victory/three-stars`) : null);
-  if (clip) {
-    const status = await playUrl(clip);
-    if (status === "ok") {
-      stopVictory = () => {
-        const audio = getSharedAudio();
-        audio.pause();
-        audio.currentTime = 0;
-      };
-      return;
-    }
-    // Dziecko stuknęło w słowo, zanim muzyka ruszyła — ono ma pierwszeństwo.
-    if (status === "interrupted") return;
+  const clip = victoryClip(stars);
+  const exists = await clipExists(clip);
+  if (turn !== victoryTurn) return;
+  if (exists) {
+    const playing = playUrl(clip);
+    const token = playToken;
+    // Od razu, nie dopiero gdy plik ruszy: wyjście z ekranu w trakcie wczytywania
+    // też ma uciszyć muzykę. Cudzego nagrania (słowa stukniętego po niej) nie rusza.
+    stopVictory = () => {
+      if (token === playToken) interrupt();
+    };
+    const status = await playing;
+    // Uciszona albo dziecko stuknęło w słowo, zanim ruszyła — ono ma pierwszeństwo.
+    if (turn !== victoryTurn || status === "ok" || status === "interrupted") return;
+    stopVictory = null;
   }
 
   const context = getToneContext();
@@ -994,6 +993,7 @@ export async function playVictoryFanfare(stars = 2): Promise<void> {
     } catch {
       return;
     }
+    if (turn !== victoryTurn) return;
   }
 
   if (stars >= 3) {
