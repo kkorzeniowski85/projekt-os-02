@@ -54,9 +54,17 @@ export type Settings = {
   voiceSpeed: VoiceSpeed;
   /** Bez „Pokaż ruchem!” i „Teraz ty rządzisz” w sesjach toru 2 — decyzja rodzica. */
   noMovement: boolean;
+  /** Pierdnięcie zamiast zwykłego sygnału przy błędzie — lib/errorSound.ts. */
+  funnyError: boolean;
 };
 
-const DEFAULTS: Settings = { noMovement: false, voiceSpeed: 1, calcRange: 30, reviewPlan: "fsrs" };
+const DEFAULTS: Settings = {
+  noMovement: false,
+  funnyError: false,
+  voiceSpeed: 1,
+  calcRange: 30,
+  reviewPlan: "fsrs",
+};
 
 let cached: { raw: string | null; value: Settings } | null = null;
 
@@ -77,6 +85,7 @@ export function readSettings(): Settings {
     value = {
       ...DEFAULTS,
       noMovement: parsed.noMovement === true,
+      funnyError: parsed.funnyError === true,
       reviewPlan: parsed.reviewPlan === "simple" ? "simple" : "fsrs",
       voiceSpeed: (VOICE_SPEEDS as readonly number[]).includes(parsed.voiceSpeed as number)
         ? (parsed.voiceSpeed as VoiceSpeed)

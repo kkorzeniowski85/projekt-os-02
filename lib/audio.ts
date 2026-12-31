@@ -19,6 +19,7 @@
  */
 
 import { audioSlug } from "./curriculum/vocab";
+import { afterErrorSound, playFart } from "./errorSound";
 import { scheduleHeroAnthem } from "./victoryMusic";
 import { getRecordingUrl } from "./recordings";
 import { readSettings, subscribeSettings } from "./settings";
@@ -501,6 +502,12 @@ async function playVoiced(
   prefer?: Voice,
   factor = 1,
 ): Promise<PlayStatus | "missing"> {
+  // Po błędzie słowo gra od razu — a śmieszny dźwięk nie może go zagłuszyć.
+  const errorSound = afterErrorSound();
+  if (errorSound) {
+    await errorSound;
+    if (stale()) return "interrupted";
+  }
   const path = await pickVoicedClip(kind, text, prefer);
   if (stale()) return "interrupted";
   if (path) {
@@ -1114,11 +1121,23 @@ export async function playVictoryFanfare(stars = 2): Promise<void> {
   };
 }
 
+/** Śmieszny dźwięk błędu do posłuchania w panelu rodzica. */
+export function previewFunnyError(): void {
+  const context = getToneContext();
+  if (!context) return;
+  if (context.state === "suspended") void context.resume();
+  playFart(context);
+}
+
 /** Krótki sygnał zwrotny — bez plików, generowany w przeglądarce. */
 export function playFeedbackTone(kind: "good" | "try-again"): void {
   const context = getToneContext();
   if (!context) return;
   if (context.state === "suspended") void context.resume();
+  if (kind === "try-again" && readSettings().funnyError) {
+    playFart(context);
+    return;
+  }
 
   const oscillator = context.createOscillator();
   const gain = context.createGain();

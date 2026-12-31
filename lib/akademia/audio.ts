@@ -21,6 +21,7 @@ import { numberToWords } from "./curriculum/numbers";
 import { audioSlug } from "./curriculum/slug";
 import type { Sound } from "./session/exercise";
 import { readSettings, subscribeSettings } from "../settings";
+import { afterErrorSound, playFart } from "../errorSound";
 import { scheduleHeroAnthem } from "../victoryMusic";
 
 export type PlaybackSource = "clip" | "tts" | "unavailable";
@@ -406,6 +407,12 @@ async function playClipOrSpeak(
   // po tym, jak ktoś je przerwał (także gdy sprawdzanie pliku jeszcze trwało).
   const generation = sequenceToken;
   const stale = () => generation !== sequenceToken;
+  // Po błędzie lektor czeka, aż wybrzmi śmieszny dźwięk (gdy jest włączony).
+  const errorSound = afterErrorSound();
+  if (errorSound) {
+    await errorSound;
+    if (stale()) return { source: "clip" };
+  }
   const resolved = await voicedPath(path);
   if (stale()) return { source: "clip" };
   const state = await clipState(resolved);
@@ -625,6 +632,10 @@ export function playFeedbackTone(kind: "good" | "try-again"): void {
   const context = getToneContext();
   if (!context) return;
   if (context.state === "suspended") void context.resume();
+  if (kind === "try-again" && readSettings().funnyError) {
+    playFart(context);
+    return;
+  }
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   oscillator.type = "sine";

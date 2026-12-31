@@ -24,6 +24,7 @@ import {
   phraseClipPath,
   playClipFile,
   playVictoryFanfare,
+  previewFunnyError,
   primeSpeech,
   stopVictoryFanfare,
   wordClipBase,
@@ -542,6 +543,33 @@ export function LigaPanel() {
             className="min-h-11 rounded-full bg-white/10 px-5 text-sm font-bold"
           >
             ■ Stop
+          </button>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="mb-1 text-lg font-bold">Dźwięk przy błędzie</h2>
+        <p className="mb-3 text-sm text-paper/70">
+          Zamiast zwykłego sygnału przy złej odpowiedzi — pierdnięcie, w kilku odmianach na zmianę.
+          Działa w Dźwiękach i w Akademii; poprawne słowo gra zaraz po nim. Ustawienie tylko na tym
+          urządzeniu.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base">
+            <input
+              type="checkbox"
+              className="h-6 w-6 accent-hero-gold"
+              checked={settings.funnyError}
+              onChange={(event) => writeSettings({ funnyError: event.target.checked })}
+            />
+            💨 Pierdnięcie przy błędzie
+          </label>
+          <button
+            type="button"
+            onClick={previewFunnyError}
+            className="min-h-11 rounded-full bg-white/10 px-5 text-sm font-bold"
+          >
+            ▶ Posłuchaj
           </button>
         </div>
       </Card>
