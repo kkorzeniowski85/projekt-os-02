@@ -9,10 +9,12 @@
  *  - podpowiedź dopiero po stuknięciu: doliczanie przez pełną dziesiątkę
  *    (49 → +1 → 50 → +10 → 60);
  *  - kółko minut jest CZĘŚCIĄ godziny: w jednej ramce, jak na wyświetlaczu,
- *    stoi „3 : 49”, a minuty w niej to kółko. Zegar jest po lewej, wynik po
- *    prawej — ręka na kółku nie zasłania żadnego z nich;
- *  - ekran PO ANGIELSKU, w poziomie (zegar | godzina | wynik; w pionie wynik pod
- *    spodem) i z jak najmniejszą liczbą elementów — „żeby mniej się działo”;
+ *    stoi „3 : 49”, a minuty w niej to kółko;
+ *  - kółko minut stoi przy PRAWEJ krawędzi — dziecko trzyma tablet i kręci
+ *    prawym kciukiem, a ręka niczego nie zasłania. W pionie: zegar | godzina,
+ *    wynik pod spodem; w poziomie: wynik | zegar | godzina;
+ *  - ekran PO ANGIELSKU i z jak najmniejszą liczbą elementów — „żeby mniej się
+ *    działo”;
  *  - zielone = ile zostaje: wycinek na tarczy i duża liczba;
  *  - całość mieści się na tablecie bez przewijania, także z podpowiedzią:
  *    podpowiedź otwiera się W MIEJSCU przycisku „Hint” (stałe miejsce w środkowej
@@ -40,7 +42,7 @@ function ClockWithGap({ hour, minute }: { hour: number; minute: number }) {
   const y = round(100 - r * Math.cos(angle));
   const large = 360 - minute * 6 > 180 ? 1 : 0;
   return (
-    <div className="relative aspect-square w-28 shrink-0 sm:w-64 landscape:w-52 [&>svg]:h-full [&>svg]:w-full">
+    <div className="relative aspect-square w-24 shrink-0 sm:w-[min(20rem,calc(100%-17rem))] landscape:w-52 [&>svg]:h-full [&>svg]:w-full">
       <ClockFace hour={hour} minute={minute} />
       <svg viewBox="0 0 200 200" className="pointer-events-none absolute inset-0" aria-hidden>
         <path
@@ -96,8 +98,8 @@ export function MinutesToHour() {
   };
 
   return (
-    <Card className="flex flex-col items-center gap-5 p-4! landscape:flex-row landscape:justify-around landscape:gap-4">
-      <div className="flex items-center gap-3 sm:gap-10 landscape:gap-6">
+    <Card className="flex flex-col items-center gap-5 p-4! landscape:flex-row-reverse landscape:justify-between landscape:gap-4">
+      <div className="flex w-full items-center justify-between gap-2 landscape:w-auto landscape:shrink-0 landscape:gap-6">
         <ClockWithGap hour={hour} minute={minute} />
 
         {/* Godzina jak na wyświetlaczu: „3 : 49” w jednej ramce, minuty to kółko. */}
@@ -106,7 +108,7 @@ export function MinutesToHour() {
             className="pointer-events-none absolute inset-x-0 top-1/2 h-20 -translate-y-1/2 rounded-2xl border-2 border-hero-gold/70 bg-hero-gold/10"
             aria-hidden
           />
-          <div className="relative flex w-16 flex-col items-center gap-2 sm:w-20">
+          <div className="relative flex w-14 flex-col items-center gap-2 sm:w-20">
             <button
               type="button"
               onClick={() => setHour((h) => (h === 1 ? 12 : h - 1))}
@@ -125,7 +127,7 @@ export function MinutesToHour() {
               ▼
             </button>
           </div>
-          <span className="relative w-5 pb-2 text-center text-5xl font-black text-hero-gold sm:w-6" aria-hidden>
+          <span className="relative w-4 pb-2 text-center text-5xl font-black text-hero-gold sm:w-6" aria-hidden>
             :
           </span>
           <NumberWheel
@@ -138,7 +140,7 @@ export function MinutesToHour() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-3 text-center">
         <p className="font-black tabular-nums" aria-live="polite">
           <span className="block text-8xl leading-none text-hero-lime">{left}</span>
           {/* Te same słowa co w zdaniu niżej; „to go” (= zostało) myliło się z „to” przed godziną. */}

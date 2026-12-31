@@ -103,7 +103,7 @@ export function NumberWheel({
     "flex h-12 w-full items-center justify-center rounded-2xl bg-white/10 text-2xl font-black transition active:translate-y-0.5 disabled:opacity-30";
 
   return (
-    <div className="flex w-24 flex-col items-center gap-2 sm:w-28">
+    <div className="flex w-20 flex-col items-center gap-2 sm:w-28">
       <button type="button" onClick={() => step(-1)} disabled={index === 0} className={arrow} aria-label="O jeden mniej">
         ▲
       </button>
